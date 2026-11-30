@@ -11,8 +11,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,14 +18,20 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
-import java.util.Objects;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 import java.util.Set;
 
 /**
- * Salle du campus : identifiant, nom unique, capacité strictement positive et équipements.
+ * Salle du campus : identifiant, nom unique par bâtiment, capacité strictement positive et équipements.
  */
 @Entity
 @Table(name = "rooms")
+@Getter
+@NoArgsConstructor
 public class Room {
 
     @Id
@@ -35,11 +39,21 @@ public class Room {
     @Column(name = "id")
     private Long id;
 
+    @Setter
     @NotBlank(message = "Le nom de la salle est obligatoire.")
     @Size(min = 2, max = 100, message = "Le nom de la salle doit contenir entre 2 et 100 caractères.")
-    @Column(name = "nom", nullable = false, unique = true, length = 100)
+    @Column(name = "nom", nullable = false, length = 100)
     private String nom;
 
+    @Setter
+    @Column(length = 100)
+    private String batiment;
+
+    @Setter
+    @Column(name = "accessible_pmr")
+    private Boolean accessiblePmr;
+
+    @Setter
     @NotNull(message = "La capacité de la salle est obligatoire.")
     @Positive(message = "La capacité de la salle doit être strictement positive.")
     @Column(name = "capacite", nullable = false)
@@ -51,71 +65,20 @@ public class Room {
     @Enumerated(EnumType.STRING)
     private Set<TypeEquipement> equipements = new LinkedHashSet<>();
 
+    @CreationTimestamp
     @Column(name = "date_creation", nullable = false, updatable = false)
     private LocalDateTime dateCreation;
 
+    @UpdateTimestamp
     @Column(name = "date_modification")
     private LocalDateTime dateModification;
-
-    protected Room() {
-    }
 
     public Room(String nom, Integer capacite, Set<TypeEquipement> equipements) {
         this.nom = nom;
         this.capacite = capacite;
-        setEquipements(equipements);
-    }
-
-    @PrePersist
-    void renseignerLaDateDeCreation() {
-        LocalDateTime maintenant = LocalDateTime.now();
-        if (dateCreation == null) {
-            dateCreation = maintenant;
-        }
-        dateModification = maintenant;
-    }
-
-    @PreUpdate
-    void renseignerLaDateDeModification() {
-        dateModification = LocalDateTime.now();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getNom() {
-        return nom;
-    }
-
-    public void setNom(String nom) {
-        this.nom = nom;
-    }
-
-    public Integer getCapacite() {
-        return capacite;
-    }
-
-    public void setCapacite(Integer capacite) {
-        this.capacite = capacite;
-    }
-
-    public Set<TypeEquipement> getEquipements() {
-        return equipements;
-    }
-
-    public void setEquipements(Set<TypeEquipement> equipements) {
-        this.equipements = new LinkedHashSet<>();
         if (equipements != null) {
-            equipements.stream().filter(Objects::nonNull).forEach(this.equipements::add);
+            this.equipements.addAll(equipements);
+            this.equipements.remove(null);
         }
-    }
-
-    public LocalDateTime getDateCreation() {
-        return dateCreation;
-    }
-
-    public LocalDateTime getDateModification() {
-        return dateModification;
     }
 }

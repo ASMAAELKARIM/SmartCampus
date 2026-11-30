@@ -22,7 +22,7 @@ import ma.ensa.smartcampus.exception.RessourceIntrouvableException;
 import ma.ensa.smartcampus.model.Room;
 import ma.ensa.smartcampus.model.TypeEquipement;
 import ma.ensa.smartcampus.repository.RoomRepository;
-import ma.ensa.smartcampus.service.RoomService.RoomRequest;
+import ma.ensa.smartcampus.dto.RoomRequest;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,63 +38,63 @@ class RoomServiceTest {
 
     @Test
     void creationReussie() {
-        when(rooms.existsByNom("Amphi A")).thenReturn(false);
-        when(rooms.save(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(rooms.existsByNomAndBatiment("Amphi A", "A")).thenReturn(false);
+        when(rooms.saveAndFlush(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Room salle = roomService.createRoom(
-                new RoomRequest("  Amphi A  ", 120, Set.of(TypeEquipement.PROJECTEUR, TypeEquipement.TABLEAU)));
+                new RoomRequest("  Amphi A  ", 120, Set.of(TypeEquipement.PROJECTEUR, TypeEquipement.TABLEAU), "A", null));
 
         assertEquals("Amphi A", salle.getNom());
         assertEquals(120, salle.getCapacite().intValue());
         assertTrue(salle.getEquipements().containsAll(Set.of(TypeEquipement.PROJECTEUR, TypeEquipement.TABLEAU)));
-        verify(rooms).save(any(Room.class));
+        verify(rooms).saveAndFlush(any(Room.class));
     }
 
     @Test
     void creationRefuseePourUnNomVide() {
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("   ", 30, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("   ", 30, Set.of(), "A", null)),
                 MESSAGE_NOM_OBLIGATOIRE);
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest(null, 30, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest(null, 30, Set.of(), "A", null)),
                 MESSAGE_NOM_OBLIGATOIRE);
-        verify(rooms, never()).save(any(Room.class));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test
     void creationRefuseePourUnNomTropCourt() {
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("A", 30, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("A", 30, Set.of(), "A", null)),
                 MESSAGE_NOM_LONGUEUR);
-        verify(rooms, never()).save(any(Room.class));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test
     void creationRefuseePourUneCapaciteInvalide() {
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", 0, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", 0, Set.of(), "A", null)),
                 MESSAGE_CAPACITE_POSITIVE);
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", -5, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", -5, Set.of(), "A", null)),
                 MESSAGE_CAPACITE_POSITIVE);
-        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", null, Set.of())),
+        RequeteInvalideTest.verifier(() -> roomService.createRoom(new RoomRequest("Salle B", null, Set.of(), "A", null)),
                 MESSAGE_CAPACITE_OBLIGATOIRE);
-        verify(rooms, never()).save(any(Room.class));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test
     void creationRefuseePourUnNomDejaUtilise() {
-        when(rooms.existsByNom("Amphi A")).thenReturn(true);
+        when(rooms.existsByNomAndBatiment("Amphi A", "A")).thenReturn(true);
 
         ConflitException erreur = assertThrows(ConflitException.class,
-                () -> roomService.createRoom(new RoomRequest("Amphi A", 120, Set.of())));
+                () -> roomService.createRoom(new RoomRequest("Amphi A", 120, Set.of(), "A", null)));
 
         assertEquals(MESSAGE_NOM_DEJA_UTILISE, erreur.getMessage());
-        verify(rooms, never()).save(any(Room.class));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test
     void creationTraduitUneErreurDePersistanceEnConflit() {
-        when(rooms.existsByNom(any())).thenReturn(false);
-        when(rooms.save(any(Room.class))).thenThrow(new DataIntegrityViolationException("contrainte"));
+        when(rooms.existsByNomAndBatiment(any(), any())).thenReturn(false);
+        when(rooms.saveAndFlush(any(Room.class))).thenThrow(new DataIntegrityViolationException("contrainte"));
 
         ConflitException erreur = assertThrows(ConflitException.class,
-                () -> roomService.createRoom(new RoomRequest("Amphi A", 120, Set.of())));
+                () -> roomService.createRoom(new RoomRequest("Amphi A", 120, Set.of(), "A", null)));
 
         assertEquals(MESSAGE_NOM_DEJA_UTILISE, erreur.getMessage());
     }
@@ -128,11 +128,11 @@ class RoomServiceTest {
     void miseAJourReussie() {
         Room existante = salleExistante(1L, "Amphi A", 120);
         when(rooms.findById(1L)).thenReturn(Optional.of(existante));
-        when(rooms.existsByNomAndIdNot("Amphi B", 1L)).thenReturn(false);
-        when(rooms.save(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(rooms.existsByNomAndBatimentAndIdNot("Amphi B", "A", 1L)).thenReturn(false);
+        when(rooms.saveAndFlush(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Room salle = roomService.updateRoom(1L,
-                new RoomRequest("Amphi B", 150, Set.of(TypeEquipement.SONORISATION)));
+                new RoomRequest("Amphi B", 150, Set.of(TypeEquipement.SONORISATION), "A", null));
 
         assertEquals("Amphi B", salle.getNom());
         assertEquals(150, salle.getCapacite().intValue());
@@ -143,10 +143,10 @@ class RoomServiceTest {
     void miseAJourSansChangerDeNomEstAcceptee() {
         Room existante = salleExistante(1L, "Amphi A", 120);
         when(rooms.findById(1L)).thenReturn(Optional.of(existante));
-        when(rooms.existsByNomAndIdNot("Amphi A", 1L)).thenReturn(false);
-        when(rooms.save(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(rooms.existsByNomAndBatimentAndIdNot("Amphi A", "A", 1L)).thenReturn(false);
+        when(rooms.saveAndFlush(any(Room.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        Room salle = roomService.updateRoom(1L, new RoomRequest("Amphi A", 200, Set.of()));
+        Room salle = roomService.updateRoom(1L, new RoomRequest("Amphi A", 200, Set.of(), "A", null));
 
         assertEquals("Amphi A", salle.getNom());
         assertEquals(200, salle.getCapacite().intValue());
@@ -155,13 +155,13 @@ class RoomServiceTest {
     @Test
     void miseAJourRefuseeAvecLeNomDUneAutreSalle() {
         when(rooms.findById(1L)).thenReturn(Optional.of(salleExistante(1L, "Amphi A", 120)));
-        when(rooms.existsByNomAndIdNot("Salle B", 1L)).thenReturn(true);
+        when(rooms.existsByNomAndBatimentAndIdNot("Salle B", "A", 1L)).thenReturn(true);
 
         ConflitException erreur = assertThrows(ConflitException.class,
-                () -> roomService.updateRoom(1L, new RoomRequest("Salle B", 150, Set.of())));
+                () -> roomService.updateRoom(1L, new RoomRequest("Salle B", 150, Set.of(), "A", null)));
 
         assertEquals(MESSAGE_NOM_DEJA_UTILISE, erreur.getMessage());
-        verify(rooms, never()).save(any(Room.class));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test
@@ -169,8 +169,8 @@ class RoomServiceTest {
         when(rooms.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(RessourceIntrouvableException.class,
-                () -> roomService.updateRoom(99L, new RoomRequest("Salle B", 30, Set.of())));
-        verify(rooms, never()).save(any(Room.class));
+                () -> roomService.updateRoom(99L, new RoomRequest("Salle B", 30, Set.of(), "A", null)));
+        verify(rooms, never()).saveAndFlush(any(Room.class));
     }
 
     @Test

@@ -8,6 +8,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/smartcampus
       DB_USER: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET}
       REGISTRATION_ENCRYPTION_KEY: ${REGISTRATION_ENCRYPTION_KEY:?Définissez une clé Base64 de 32 octets}
       REGISTRATION_PUBLIC_URL: ${REGISTRATION_PUBLIC_URL:-http://localhost:8080}

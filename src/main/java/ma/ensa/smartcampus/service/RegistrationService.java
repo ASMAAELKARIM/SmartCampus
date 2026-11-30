@@ -3,7 +3,7 @@ package ma.ensa.smartcampus.service;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
+import org.hibernate.exception.ConstraintViolationException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,10 +56,28 @@ public class RegistrationService {
         if (users.existsByEmail(email)) {
             return;
         }
+        saveEnrollment(user);
+    }
+
+    @Transactional
+    public AccountSummary createAdministrator(AdministratorRequest request) {
+        String email = institutionalEmail(request.email());
+        validatePasswordLength(request.password());
+        if (users.existsByEmail(email)) throw new ConflitException("Cette adresse est déjà utilisée.");
+        var admin = accounts.administrator(email, request.password(), request.firstName(), request.lastName());
+        try {
+            saveEnrollment(admin);
+        } catch (DuplicateRegistrationException duplicate) {
+            throw new ConflitException("Cette adresse est déjà utilisée.");
+        }
+        return new AccountSummary(admin.getId(), admin.getEmail(), UserRole.ADMIN, admin.getStatus());
+    }
+
+    private void saveEnrollment(Utilisateur user) {
         try {
             users.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
-            if (ex.getMostSpecificCause() instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+            if (ex.getCause() instanceof ConstraintViolationException violation && "23505".equals(violation.getSQLState())) {
                 throw new DuplicateRegistrationException();
             }
             throw ex;
@@ -182,6 +200,9 @@ public class RegistrationService {
 
     private String institutionalEmail(String raw) {
         String email = AccountService.normalizeEmail(raw);
+        if (AccountCreationService.SUPER_ADMIN_EMAIL.equals(email)) {
+            throw new InvalidRegistrationException("Cette adresse est réservée.");
+        }
         try {
             var address = new InternetAddress(email, true);
             address.validate();

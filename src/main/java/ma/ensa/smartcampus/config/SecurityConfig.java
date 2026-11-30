@@ -1,6 +1,9 @@
 package ma.ensa.smartcampus.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Arrays;
+import ma.ensa.smartcampus.dto.ApiMessage;
+import org.springframework.http.HttpHeaders;
 import java.util.List;
 import ma.ensa.smartcampus.auth.JwtFilter;
 import ma.ensa.smartcampus.auth.JwtService;
@@ -32,24 +35,37 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, AccountService accounts) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, AccountService accounts,
+            ObjectMapper json) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/login", "/api/health", "/api/health/ready").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/connexion", "/inscription",
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/salles", "/connexion", "/inscription",
                                 "/inscription.html", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/inscriptions", "/api/inscriptions/email/renvoyer",
                                 "/api/inscriptions/email/confirmer", "/api/inscriptions/mfa/activer").permitAll()
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/salles", "/api/salles/**").authenticated()
+                        .requestMatchers(HttpMethod.HEAD, "/api/salles", "/api/salles/**").authenticated()
+                        .requestMatchers("/api/salles", "/api/salles/**").hasAnyRole("ADMIN", "SUPERADMIN")
+                        .requestMatchers("/api/reservations", "/api/reservations/**").hasAnyRole("STUDENT", "TEACHER")
+                        .requestMatchers("/api/superadmin/**").hasRole("SUPERADMIN")
+                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
                         .anyRequest().authenticated())
-                .exceptionHandling(handling -> handling.authenticationEntryPoint((request, response, exception) -> {
-                    response.setStatus(401);
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.getWriter().write("{\"success\":false,\"message\":\"Authentification requise.\"}");
-                }))
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint((request, response, exception) -> {
+                            response.setStatus(401);
+                            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            json.writeValue(response.getOutputStream(), new ApiMessage(false, "Authentification requise."));
+                        })
+                        .accessDeniedHandler((request, response, exception) -> {
+                            response.setStatus(403);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            json.writeValue(response.getOutputStream(), new ApiMessage(false, "Accès refusé."));
+                        }))
                 .addFilterBefore(new JwtFilter(jwtService, accounts), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

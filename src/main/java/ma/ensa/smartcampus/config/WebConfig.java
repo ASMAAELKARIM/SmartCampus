@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        for (String path : new String[]{"/", "/admin", "/connexion", "/inscription", "/inscription.html"}) {
+        for (String path : new String[]{"/", "/admin", "/salles", "/connexion", "/inscription", "/inscription.html"}) {
             registry.addViewController(path).setViewName("forward:/index.html");
         }
     }

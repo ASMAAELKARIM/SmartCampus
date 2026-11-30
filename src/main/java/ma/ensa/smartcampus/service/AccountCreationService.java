@@ -1,6 +1,8 @@
 package ma.ensa.smartcampus.service;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import ma.ensa.smartcampus.entity.SuperAdministrateur;
 import lombok.RequiredArgsConstructor;
 import ma.ensa.smartcampus.entity.AccountStatus;
 import ma.ensa.smartcampus.entity.Administrateur;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AccountCreationService {
 
+    public static final String SUPER_ADMIN_EMAIL = "superadmin@usms.ac.ma";
     private final PasswordEncoder encoder;
     private final UserRepository users;
 
@@ -61,8 +64,30 @@ public class AccountCreationService {
         return value.strip();
     }
 
+    public void bootstrapSuperAdmin(String password) {
+        if (hasSuperAdmin() || password.isEmpty()) return;
+        if (users.existsByEmail(SUPER_ADMIN_EMAIL)) {
+            throw new IllegalStateException("L’adresse réservée au super administrateur est déjà utilisée.");
+        }
+        if (password.isBlank() || password.length() < 16 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalStateException("SUPER_ADMIN_PASSWORD doit contenir au moins 16 caractères et au plus 72 octets.");
+        }
+        var root = new SuperAdministrateur();
+        initialize(root, SUPER_ADMIN_EMAIL, password, "Super", "Administrateur");
+        root.setStatus(AccountStatus.ACTIF);
+        try {
+            users.saveAndFlush(root);
+        } catch (DataIntegrityViolationException conflict) {
+            if (!hasSuperAdmin()) throw conflict;
+        }
+    }
+
+    private boolean hasSuperAdmin() {
+        return users.findTypeByEmailAndStatus(SUPER_ADMIN_EMAIL, AccountStatus.ACTIF)
+                .filter(SuperAdministrateur.class::equals).isPresent();
+    }
+
     public void createDemoAccounts(String password) {
-        seedActive(administrator("admin@usms.ac.ma", password, "Admin", "Démo"));
         seedActive(student("etudiant@usms.ac.ma", password, "Étudiant", "Démo", "DEMO-CNE", "MGSI"));
         seedActive(teacher("enseignant@usms.ac.ma", password, "Enseignant", "Démo", "DEMO-MAT", "Informatique"));
     }
