@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.Lock;
 
 public interface UserRepository extends JpaRepository<Utilisateur, Long>, JpaSpecificationExecutor<Utilisateur> {
 
+    @Query("select 1")
+    int ping();
+
     Optional<Utilisateur> findByEmailAndStatus(String email, AccountStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

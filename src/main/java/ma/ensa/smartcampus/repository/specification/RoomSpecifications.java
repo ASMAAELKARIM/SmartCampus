@@ -1,0 +1,60 @@
+package ma.ensa.smartcampus.repository.specification;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import java.time.LocalDateTime;
+import ma.ensa.smartcampus.model.RoomBlock;
+import ma.ensa.smartcampus.model.Reservation;
+import ma.ensa.smartcampus.entity.Etudiant;
+import java.util.ArrayList;
+import ma.ensa.smartcampus.dto.RoomFilter;
+import ma.ensa.smartcampus.model.Room;
+import org.springframework.data.jpa.domain.Specification;
+
+public final class RoomSpecifications {
+    private RoomSpecifications() {}
+
+    public static Specification<Room> matching(RoomFilter filter, boolean teacher) {
+        return (room, query, builder) -> {
+            var predicates = new ArrayList<Predicate>();
+            if (filter.batiment() != null && !filter.batiment().isBlank()) {
+                predicates.add(builder.equal(builder.lower(room.get("batiment")),
+                        filter.batiment().strip().toLowerCase(java.util.Locale.ROOT)));
+            }
+            if (filter.accessiblePmr() != null) {
+                predicates.add(builder.equal(room.get("accessiblePmr"), filter.accessiblePmr()));
+            }
+            if (filter.capaciteMin() != null) {
+                predicates.add(builder.greaterThanOrEqualTo(room.get("capacite"), filter.capaciteMin()));
+            }
+            if (filter.equipement() != null) {
+                predicates.add(builder.isMember(filter.equipement(), room.get("equipements")));
+            }
+            if (filter.debut() != null) {
+                var conflicts = query.subquery(Integer.class);
+                var block = conflicts.from(RoomBlock.class);
+                conflicts.select(builder.literal(1)).where(builder.equal(block.get("room"), room),
+                        overlaps(block, builder, filter.debut(), filter.fin()));
+                predicates.add(builder.not(builder.exists(conflicts)));
+                var occupied = query.subquery(Integer.class);
+                var booking = occupied.from(Reservation.class);
+                var overlap = builder.and(builder.equal(booking.get("room"), room), builder.isFalse(booking.get("annulee")),
+                        builder.lessThan(booking.get("debut"), filter.fin()), builder.greaterThan(booking.get("fin"), filter.debut()));
+                if (teacher) {
+                    overlap = builder.and(overlap, builder.notEqual(booking.join("titulaire").type(), Etudiant.class));
+                }
+                occupied.select(builder.literal(1)).where(overlap);
+                predicates.add(builder.not(builder.exists(occupied)));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+    }
+
+    public static Predicate overlaps(Root<RoomBlock> block, CriteriaBuilder cb, LocalDateTime debut, LocalDateTime fin) {
+        var start = block.<LocalDateTime>get("debut");
+        var released = block.<LocalDateTime>get("leveLe");
+        return cb.and(cb.lessThan(start, fin), cb.greaterThan(block.get("fin"), debut),
+                cb.or(cb.isNull(released), cb.and(cb.greaterThan(released, start), cb.greaterThan(released, debut))));
+    }
+}

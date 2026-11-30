@@ -50,8 +50,8 @@ class RoomRepositoryTest {
         Room premiere = rooms.saveAndFlush(new Room("Salle Identite A", 40, Set.of()));
         Room seconde = rooms.saveAndFlush(new Room("Salle Identite B", 40, Set.of()));
 
-        assertTrue(rooms.existsByNom("Salle Identite A"));
-        assertTrue(rooms.existsByNomAndIdNot("Salle Identite A", seconde.getId()));
-        assertFalse(rooms.existsByNomAndIdNot("Salle Identite A", premiere.getId()));
+        assertTrue(rooms.existsByNomAndBatiment("Salle Identite A", null));
+        assertTrue(rooms.existsByNomAndBatimentAndIdNot("Salle Identite A", null, seconde.getId()));
+        assertFalse(rooms.existsByNomAndBatimentAndIdNot("Salle Identite A", null, premiere.getId()));
     }
 }

@@ -106,6 +106,44 @@ class RegistrationIntegrationTest {
         return send("/api/inscriptions/mfa/activer", Map.of("setupToken", setup.get("setupToken").asText(), "code", code));
     }
 
+    @Test
+    void superAdminCreeEtApprouveLePremierAdministrateur() throws Exception {
+        String rootEmail = AccountCreationService.SUPER_ADMIN_EMAIL;
+        String rootPassword = "Bootstrap-test-uniquement";
+        accounts.bootstrapSuperAdmin(rootPassword);
+        accounts.bootstrapSuperAdmin("Deuxieme-secret-test");
+        String root = bearer(rootEmail, rootPassword, "SUPERADMIN");
+        byte[] body = json.writeValueAsBytes(Map.of("email", email, "password", PASSWORD,
+                "firstName", "Lina", "lastName", "Test"));
+        String route = "/api/superadmin/administrateurs";
+        mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(post(route).header("Authorization", root).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("EN_ATTENTE"))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+        mvc.perform(post(route).header("Authorization", root).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+        long adminId = candidate().getId();
+        var factor = setup(sentLink());
+        activate(factor, code(factor, NOW)).andExpect(status().isOk());
+        mvc.perform(patch("/api/admin/users/{id}/statut", adminId).header("Authorization", root)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("from","EN_ATTENTE","to","ACTIF"))))
+                .andExpect(status().isOk());
+        String ordinary = bearer(email, PASSWORD, "ADMIN");
+        mvc.perform(post(route).header("Authorization", ordinary).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        var rootId = users.findByEmailAndStatus(rootEmail, AccountStatus.ACTIF).orElseThrow().getId();
+        mvc.perform(patch("/api/admin/users/{id}/statut", rootId).header("Authorization", ordinary)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("from","ACTIF","to","BLOQUE"))))
+                .andExpect(status().isForbidden());
+        send("/api/inscriptions", request("SUPERADMIN")).andExpect(status().isBadRequest());
+    }
+
+    private String bearer(String address, String password, String role) throws Exception {
+        var response = send("/api/login", Map.of("email", address, "password", password))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value(role)).andReturn().getResponse();
+        return "Bearer " + json.readTree(response.getContentAsByteArray()).get("token").asText();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"STUDENT", "TEACHER"})
     void inscriptionCompleteResteEnAttenteEtDevientVisiblePourAdministration(String role) throws Exception {

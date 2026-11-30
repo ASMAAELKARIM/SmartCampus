@@ -8,6 +8,8 @@ import ma.ensa.smartcampus.dto.LoginResponse;
 import ma.ensa.smartcampus.service.AccountService;
 import ma.ensa.smartcampus.service.LoginService;
 import org.springframework.security.core.Authentication;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,18 +17,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequiredArgsConstructor
+@RequestMapping(path = "/api", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AuthController {
 
     private final LoginService loginService;
     private final AccountService accounts;
 
-    public AuthController(LoginService loginService, AccountService accounts) {
-        this.loginService = loginService;
-        this.accounts = accounts;
-    }
-
-    @PostMapping("/login")
+    @PostMapping(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return loginService.login(request.email(), request.password());
     }

@@ -21,7 +21,7 @@ import ma.ensa.smartcampus.entity.Etudiant;
 import ma.ensa.smartcampus.entity.Utilisateur;
 import ma.ensa.smartcampus.entity.UserRole;
 import ma.ensa.smartcampus.service.AccountCreationService;
-import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -48,7 +48,7 @@ class SecurityIntegrationTest {
     @Autowired
     private AccountCreationService creation;
     @Autowired
-    private JdbcTemplate jdbc;
+    private EntityManager entityManager;
     @Autowired
     private ObjectMapper objectMapper;
 
@@ -76,6 +76,14 @@ class SecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+    }
+
+    @Test
+    void disponibiliteUtiliseLaBaseEtConnexionExigeDuJson() throws Exception {
+        mockMvc.perform(get("/api/health/ready")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.database").value("UP"));
+        mockMvc.perform(post("/api/login").contentType(MediaType.TEXT_PLAIN).content("texte"))
+                .andExpect(status().isUnsupportedMediaType());
     }
 
     @Test
@@ -181,9 +189,10 @@ class SecurityIntegrationTest {
     @Test
     @Transactional
     void anciennesLignesGardentLeurSousTypeMemeSansDonneesUniversitaires() {
-        for (UserRole role : UserRole.values()) {
+        for (UserRole role : java.util.List.of(UserRole.ADMIN, UserRole.STUDENT, UserRole.TEACHER)) {
             String email = "historique-" + role.name().toLowerCase(Locale.ROOT) + "@usms.ac.ma";
-            jdbc.update("insert into users (email, password, role) values (?, ?, ?)", email, "hachage", role.name());
+            entityManager.createNativeQuery("insert into users (email, password, role) values (:email, 'hachage', :role)")
+                    .setParameter("email", email).setParameter("role", role.name()).executeUpdate();
             Utilisateur user = users.findByEmailAndStatus(email, AccountStatus.EN_ATTENTE).orElseThrow();
             switch (role) {
                 case ADMIN -> assertInstanceOf(Administrateur.class, user);

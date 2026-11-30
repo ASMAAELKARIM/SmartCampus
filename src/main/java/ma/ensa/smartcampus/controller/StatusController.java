@@ -5,20 +5,19 @@ import ma.ensa.smartcampus.dto.HealthResponse;
 import ma.ensa.smartcampus.dto.ReadinessResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
+import ma.ensa.smartcampus.service.DatabaseHealthService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequiredArgsConstructor
+@RequestMapping(path = "/api", produces = MediaType.APPLICATION_JSON_VALUE)
 public class StatusController {
 
-    private final JdbcTemplate jdbc;
-
-    public StatusController(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
+    private final DatabaseHealthService database;
 
     /** Sonde de vivacité : répond tant que l'application est en vie. */
     @GetMapping("/health")
@@ -29,18 +28,19 @@ public class StatusController {
     /** Sonde de disponibilité : échoue si la base de données est injoignable. */
     @GetMapping("/health/ready")
     public ResponseEntity<ReadinessResponse> ready() {
-        try {
-            jdbc.queryForObject("SELECT 1", Integer.class);
+        if (database.isAvailable()) {
             return ResponseEntity.ok(new ReadinessResponse("UP", "UP"));
-        } catch (RuntimeException exception) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(new ReadinessResponse("DOWN", "DOWN"));
         }
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ReadinessResponse("DOWN", "DOWN"));
     }
 
     @GetMapping("/db")
-    public DatabaseHealthResponse db() {
-        Integer r = jdbc.queryForObject("SELECT 1", Integer.class);
-        return new DatabaseHealthResponse("UP", r);
+    public ResponseEntity<DatabaseHealthResponse> db() {
+        if (database.isAvailable()) {
+            return ResponseEntity.ok(new DatabaseHealthResponse("UP", 1));
+        }
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new DatabaseHealthResponse("DOWN", null));
     }
 }

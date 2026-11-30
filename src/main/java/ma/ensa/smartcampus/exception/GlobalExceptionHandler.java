@@ -1,6 +1,5 @@
 package ma.ensa.smartcampus.exception;
 
-import java.util.Map;
 import java.util.Objects;
 import ma.ensa.smartcampus.dto.ApiMessage;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -14,6 +13,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -46,41 +46,41 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException exception) {
+    public ResponseEntity<ApiMessage> handleValidation(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult().getFieldErrors().stream()
                 .map(erreur -> erreur.getDefaultMessage())
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse("Requête invalide.");
-        return ResponseEntity.badRequest().body(Map.of("success", false, "message", message));
+        return ResponseEntity.badRequest().body(new ApiMessage(false, message));
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException exception) {
-        return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Requête invalide."));
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiMessage> handleUnreadable() {
+        return ResponseEntity.badRequest().body(new ApiMessage(false, "Requête invalide."));
     }
 
     @ExceptionHandler(RequeteInvalideException.class)
-    public ResponseEntity<Map<String, Object>> handleRequeteInvalide(RequeteInvalideException exception) {
-        return ResponseEntity.badRequest().body(Map.of("success", false, "message", exception.getMessage()));
+    public ResponseEntity<ApiMessage> handleRequeteInvalide(RequeteInvalideException exception) {
+        return ResponseEntity.badRequest().body(new ApiMessage(false, exception.getMessage()));
     }
 
     @ExceptionHandler(RessourceIntrouvableException.class)
-    public ResponseEntity<Map<String, Object>> handleRessourceIntrouvable(RessourceIntrouvableException exception) {
+    public ResponseEntity<ApiMessage> handleRessourceIntrouvable(RessourceIntrouvableException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(Map.of("success", false, "message", exception.getMessage()));
+                .body(new ApiMessage(false, exception.getMessage()));
     }
 
     @ExceptionHandler(ConflitException.class)
-    public ResponseEntity<Map<String, Object>> handleConflit(ConflitException exception) {
+    public ResponseEntity<ApiMessage> handleConflit(ConflitException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("success", false, "message", exception.getMessage()));
+                .body(new ApiMessage(false, exception.getMessage()));
     }
 
     @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<Map<String, Object>> handlePersistence(DataAccessException exception) {
+    public ResponseEntity<ApiMessage> handlePersistence(DataAccessException exception) {
         LOG.error("Erreur de persistance", exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("success", false, "message", "Erreur de base de données, réessayez plus tard."));
+                .body(new ApiMessage(false, "Erreur de base de données, réessayez plus tard."));
     }
 }

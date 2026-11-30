@@ -8,7 +8,8 @@ import lombok.RequiredArgsConstructor;
 public enum UserRole {
     STUDENT(Etudiant.class),
     TEACHER(Enseignant.class),
-    ADMIN(Administrateur.class);
+    ADMIN(Administrateur.class),
+    SUPERADMIN(SuperAdministrateur.class);
 
     private final Class<? extends Utilisateur> entityType;
 }

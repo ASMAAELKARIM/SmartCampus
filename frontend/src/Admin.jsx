@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import CreateAdministrator from "./CreateAdministrator";
 
-const roles = { STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur" };
+const roles = { SUPERADMIN: "Super administrateur", STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur" };
 const statuses = { EN_ATTENTE: "En attente", ACTIF: "Actif", REFUSE: "Refusé", BLOQUE: "Bloqué" };
 
 const emptyFilters = { role: "", status: "", email: "" };
@@ -46,7 +47,7 @@ function Filters({ apply }) {
   );
 }
 
-export default function Dashboard({ session, endSession, logout }) {
+export default function Dashboard({ session, endSession }) {
   const [tab, setTab] = useState("review");
   const [filters, setFilters] = useState(emptyFilters);
   const [revision, setRevision] = useState(0);
@@ -56,6 +57,7 @@ export default function Dashboard({ session, endSession, logout }) {
   const [decision, setDecision] = useState(null);
   const [saving, setSaving] = useState(false);
   const review = tab === "review";
+  const isRoot = session.me.role === "SUPERADMIN";
 
   useEffect(() => {
     const aborter = new AbortController();
@@ -113,13 +115,9 @@ export default function Dashboard({ session, endSession, logout }) {
     <section className="dashboard">
       <div className="dash-head">
         <h1>Administration</h1>
-        <div className="identity">
-          <span>{session.me.email}</span>
-          <button className="link-btn" onClick={logout}>
-            Se déconnecter
-          </button>
-        </div>
       </div>
+      {isRoot && <CreateAdministrator token={session.token} endSession={endSession}
+        onCreated={() => setRevision((value) => value + 1)} />}
       <div className="tabs" aria-label="Vue administrative">
         <button aria-pressed={review} onClick={() => selectTab("review")} disabled={saving}>
           Inscriptions à traiter
@@ -203,7 +201,7 @@ export default function Dashboard({ session, endSession, logout }) {
                     </td>
                     <td>
                       <div className="action-group">
-                        {review ? (
+                        {row.role === "SUPERADMIN" || (row.role === "ADMIN" && !isRoot) ? "—" : review ? (
                           <>
                             <button disabled={saving} onClick={() => choose(row, "ACTIF", "Approuver")}>
                               Approuver

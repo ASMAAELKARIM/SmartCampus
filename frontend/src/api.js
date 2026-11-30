@@ -15,5 +15,5 @@ export async function api(path, { method = "GET", body, token, signal } = {}) {
     error.status = response.status;
     throw error;
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }

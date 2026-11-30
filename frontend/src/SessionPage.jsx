@@ -1,8 +1,7 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { api } from "./api";
-import Dashboard from "./Admin";
 
-function Login({ onLogin, admin }) {
+export default function Login({ onLogin }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function login(event) {
@@ -12,8 +11,6 @@ function Login({ onLogin, admin }) {
     setError("");
     try {
       const session = await api("/login", { method: "POST", body });
-      if (admin && session.role !== "ADMIN")
-        throw new Error("Cet espace est réservé aux administrateurs.");
       const me = await api("/me", { token: session.token });
       onLogin({ token: session.token, me });
     } catch (err) {
@@ -28,12 +25,7 @@ function Login({ onLogin, admin }) {
   }
   return (
     <section className="card login">
-      <h1>{admin ? "Administration" : "Connexion"}</h1>
-      <p>
-        {admin
-          ? "Connectez-vous avec votre compte administrateur actif."
-          : "Accédez à votre compte universitaire."}
-      </p>
+      <h1>Connexion</h1>
       <form onSubmit={login}>
         <label>
           Adresse institutionnelle
@@ -53,68 +45,5 @@ function Login({ onLogin, admin }) {
         </button>
       </form>
     </section>
-  );
-}
-
-export default function SessionPage({ admin }) {
-  const [session, setSession] = useState(null);
-  const [message, setMessage] = useState("");
-  const endSession = useCallback((reason) => {
-    setMessage(reason);
-    setSession(null);
-  }, []);
-  async function logout() {
-    try {
-      await api("/logout", { method: "POST", token: session.token });
-    } catch {
-      /* The local session also ends when the API is unavailable. */
-    }
-    endSession("");
-  }
-
-  if (session?.me.role === "ADMIN")
-    return <Dashboard session={session} endSession={endSession} logout={logout} />;
-  if (session) {
-    const me = session.me;
-    const academic = me.studentProfile || me.teacherProfile;
-    return (
-      <section className="card login">
-        <h1>Mon compte</h1>
-        <p>{[me.firstName, me.lastName].filter(Boolean).join(" ")}</p>
-        <dl>
-          <dt>Adresse institutionnelle</dt>
-          <dd>{me.email}</dd>
-          <dt>Profil</dt>
-          <dd>{me.role === "TEACHER" ? "Enseignant" : "Étudiant"}</dd>
-          {academic && (
-            <>
-              <dt>{me.studentProfile ? "Filière" : "Département"}</dt>
-              <dd>{academic.filiere || academic.departement}</dd>
-              <dt>{me.studentProfile ? "CNE" : "Matricule"}</dt>
-              <dd>{academic.cne || academic.matricule}</dd>
-            </>
-          )}
-        </dl>
-        <button className="secondary" onClick={logout}>
-          Se déconnecter
-        </button>
-      </section>
-    );
-  }
-  return (
-    <>
-      {message && (
-        <p role="status" className="session-msg">
-          {message}
-        </p>
-      )}
-      <Login
-        admin={admin}
-        onLogin={(value) => {
-          setMessage("");
-          setSession(value);
-        }}
-      />
-    </>
   );
 }

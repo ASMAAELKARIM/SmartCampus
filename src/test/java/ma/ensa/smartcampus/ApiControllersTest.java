@@ -10,6 +10,13 @@ import ma.ensa.smartcampus.dto.LoginResponse;
 import ma.ensa.smartcampus.entity.UserRole;
 import ma.ensa.smartcampus.service.AccountService;
 import ma.ensa.smartcampus.service.LoginService;
+import ma.ensa.smartcampus.service.DatabaseHealthService;
+import ma.ensa.smartcampus.repository.UserRepository;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -18,6 +25,22 @@ class ApiControllersTest {
     @Test
     void healthRetourneUP() {
         assertEquals("UP", new StatusController(null).health().status());
+    }
+
+    @Test
+    void sondesDistinguentDisponibiliteDeLaBaseEtVivacite() throws Exception {
+        var users = Mockito.mock(UserRepository.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new StatusController(new DatabaseHealthService(users))).build();
+        when(users.ping()).thenReturn(1);
+        mvc.perform(get("/api/health/ready")).andExpect(status().isOk()).andExpect(jsonPath("$.database").value("UP"));
+        mvc.perform(get("/api/db")).andExpect(status().isOk()).andExpect(jsonPath("$.result").value(1));
+
+        when(users.ping()).thenThrow(new DataAccessResourceFailureException("Base indisponible"));
+        mvc.perform(get("/api/health/ready")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.database").value("DOWN"));
+        mvc.perform(get("/api/db")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.database").value("DOWN"));
+        mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test

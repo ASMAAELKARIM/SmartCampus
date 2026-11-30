@@ -11,6 +11,7 @@ import ma.ensa.smartcampus.dto.AccountStatusChange;
 import ma.ensa.smartcampus.exception.AccountDecisionException;
 import org.springframework.http.HttpStatus;
 import ma.ensa.smartcampus.entity.AccountStatus;
+import ma.ensa.smartcampus.entity.SuperAdministrateur;
 import ma.ensa.smartcampus.entity.Administrateur;
 import ma.ensa.smartcampus.entity.Enseignant;
 import ma.ensa.smartcampus.entity.Etudiant;
@@ -81,13 +82,17 @@ public class AccountService {
     @Transactional
     public AccountSummary changeStatus(long id, AccountStatusChange change, String administrator) {
         var locked = users.lockForDecision(id, administrator);
-        boolean authorized = locked.stream().anyMatch(u -> u instanceof Administrateur
-                && u.getEmail().equals(administrator) && u.getStatus() == AccountStatus.ACTIF);
-        if (!authorized) {
+        var actor = locked.stream().filter(u -> (u instanceof Administrateur || u instanceof SuperAdministrateur)
+                && u.getEmail().equals(administrator) && u.getStatus() == AccountStatus.ACTIF).findFirst();
+        if (actor.isEmpty()) {
             throw new AccountDecisionException(HttpStatus.FORBIDDEN, "Accès administrateur requis.");
         }
         var user = locked.stream().filter(u -> u.getId() == id).findFirst().orElseThrow(() ->
                 new AccountDecisionException(HttpStatus.NOT_FOUND, "Compte introuvable."));
+        if (user instanceof SuperAdministrateur || (user instanceof Administrateur && !(actor.get() instanceof SuperAdministrateur)
+                && !user.getEmail().equals(administrator))) {
+            throw new AccountDecisionException(HttpStatus.FORBIDDEN, "Décision interdite pour ce compte.");
+        }
         if (user.getEmail().equals(administrator)) {
             throw new AccountDecisionException(HttpStatus.CONFLICT, "Vous ne pouvez pas changer votre propre statut.");
         }

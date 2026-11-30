@@ -1,6 +1,6 @@
 # Comptes et profils
 
-Un étudiant possède un CNE et une filière, un enseignant un matricule et un département. Les rôles JSON sont `STUDENT`, `TEACHER` et `ADMIN`. Un compte créé dans le modèle commence en `EN_ATTENTE`. Seul `ACTIF` permet la connexion et les appels protégés. Le [parcours d’inscription](inscription.md) vérifie l’adresse et le second facteur.
+Un étudiant possède un CNE et une filière, un enseignant un matricule et un département. Les rôles JSON sont `STUDENT`, `TEACHER`, `ADMIN` et `SUPERADMIN`. Un compte créé dans le modèle commence en `EN_ATTENTE`. Seul `ACTIF` permet la connexion et les appels protégés. Le [parcours d’inscription](inscription.md) vérifie l’adresse et le second facteur.
 
 ## Interface React et API REST
 
@@ -20,6 +20,12 @@ Pour travailler sur React avec rechargement automatique, laisse l’API en march
 
 Lombok génère les accesseurs. Les services construisent les comptes, normalisent l’adresse et préparent les DTO, définis comme des records Java.
 
+## Créer le premier administrateur
+
+Définir un mot de passe initial aléatoire dans `SUPER_ADMIN_PASSWORD` (au moins 16 caractères, au plus 72 octets UTF-8). Au démarrage, SmartCampus crée le compte unique `superadmin@usms.ac.ma`. Les démarrages suivants conservent son mot de passe. Une adresse déjà occupée par un autre compte empêche cette initialisation.
+
+Se connecter sur `/admin`, ouvrir **Créer un administrateur** puis saisir le nom, le prénom, une adresse institutionnelle libre et le mot de passe du compte. Le titulaire confirme son adresse et associe son application MFA. Le super administrateur approuve ensuite son inscription. La création utilise `POST /api/superadmin/administrateurs` et renvoie `201`. Seul le super administrateur peut créer ou modifier le statut d’un administrateur.
+
 ## Essayer sur une base de démonstration
 
 Utiliser une base PostgreSQL dédiée et définir `DB_URL`, `DB_USER`, `DB_PASSWORD` et les clés `REGISTRATION_ENCRYPTION_KEY` (32 octets en Base64) et `JWT_SECRET` (clé aléatoire d’au moins 32 octets). Activer le profil Spring `demo` et définir `APP_DEMO_PASSWORD` dans l’environnement avant de lancer `mvn spring-boot:run`.
@@ -31,7 +37,7 @@ $env:SPRING_PROFILES_ACTIVE = 'demo'
 mvn spring-boot:run
 ```
 
-Sur une base de démonstration vide, ce profil crée trois comptes actifs, `etudiant@usms.ac.ma`, `enseignant@usms.ac.ma` et `admin@usms.ac.ma`. Le mot de passe de démonstration est celui fourni au démarrage. Si une adresse existe déjà, son statut, son profil et ses identifiants sont conservés.
+Sur une base de démonstration vide, ce profil crée deux comptes actifs, `etudiant@usms.ac.ma` et `enseignant@usms.ac.ma`. Le mot de passe de démonstration est celui fourni au démarrage. Si une adresse existe déjà, son statut, son profil et ses identifiants sont conservés.
 
 | Route | Accès | Réponse |
 | --- | --- | --- |
@@ -63,7 +69,7 @@ SELECT LOWER(TRIM(email)), COUNT(*) FROM users
 GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;
 ```
 
-Prévoir la reprise du premier administrateur avec le responsable de la base. Après vérification de son identité, l’opérateur habilité peut activer ce compte précis. Pour les comptes universitaires repris, compléter le CNE et la filière ou le matricule et le département avant activation. Le profil de démonstration doit être réservé à une base d’essai.
+Pour les anciens comptes en attente sans dossier d’inscription, prévoir la reprise avec le responsable de la base. Après vérification de son identité, l’opérateur habilité peut activer ce compte précis. Pour les comptes universitaires repris, compléter le CNE et la filière ou le matricule et le département avant activation. Le profil de démonstration doit être réservé à une base d’essai.
 
 ## Vérification locale
 
