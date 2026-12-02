@@ -4,6 +4,7 @@ metadata:
   name: smartcampus
 spec:
   replicas: 3
+  progressDeadlineSeconds: 1200
   selector:
     matchLabels:
       app: smartcampus
@@ -35,6 +36,16 @@ spec:
                 secretKeyRef:
                   name: smartcampus-secret
                   key: JWT_SECRET
+            - name: SUPER_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secret
+                  key: SUPER_ADMIN_PASSWORD
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smartcampus-secret
+                  key: RESEND_API_KEY
           ports:
             - containerPort: 8080
           startupProbe:
@@ -43,7 +54,7 @@ spec:
               port: 8080
             periodSeconds: 5
             timeoutSeconds: 2
-            failureThreshold: 30
+            failureThreshold: 120
           readinessProbe:
             httpGet:
               path: /api/health/ready

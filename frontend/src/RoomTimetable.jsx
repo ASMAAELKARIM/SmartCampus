@@ -48,7 +48,7 @@ export default function RoomTimetable({ roomId, date, setDate, token, revision, 
 
   return <section className="room-timetable" aria-labelledby="schedule-title">
     <h3 id="schedule-title">Emploi du temps de la salle</h3>
-    <label>Jour du planning<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
+    {setDate && <label>Jour du planning<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>}
     {date && (!current ? <p>Chargement…</p> : current.error ? <p role="alert">{current.error}</p> :
       <table><caption>Créneaux en heure du campus</caption>
         <thead><tr><th scope="col">Horaire</th><th scope="col">Occupation</th></tr></thead>

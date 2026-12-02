@@ -1,6 +1,6 @@
 const bookingHint = "Choisissez un créneau le même jour, entre 8 h et 12 h ou entre 14 h et 18 h.";
 
-function periodError({ debut, fin }, bookable) {
+export function periodError({ debut, fin }, bookable) {
   if (!debut || !fin) return "";
   if (fin <= debut) return "La fin doit être postérieure au début.";
   if (bookable) {

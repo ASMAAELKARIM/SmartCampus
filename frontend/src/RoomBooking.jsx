@@ -1,9 +1,22 @@
 import { useState } from "react";
 import { api } from "./api";
-import RoomPeriod from "./RoomPeriod";
+import { periodError } from "./RoomPeriod";
+import RoomTimetable, { campusToday } from "./RoomTimetable";
+
+const clockTime = "([01]?[0-9]|2[0-3]):[0-5][0-9]";
+const validTime = new RegExp("^" + clockTime + "$");
+
+function campusDateTime(date, time) {
+  return date && validTime.test(time) ? date + "T" + time.padStart(5, "0") : "";
+}
 
 export default function RoomBooking({ room, period, token, endSession, done, cancel }) {
-  const [value, setValue] = useState(period);
+  const [date, setDate] = useState(() => period.debut.slice(0, 10) || campusToday());
+  const [scheduleRevision, setScheduleRevision] = useState(0);
+  const [start, setStart] = useState(period.debut.slice(11, 16));
+  const [end, setEnd] = useState(period.fin.slice(11, 16));
+  const debut = campusDateTime(date, start);
+  const fin = campusDateTime(date, end);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -14,12 +27,15 @@ export default function RoomBooking({ room, period, token, endSession, done, can
     setError("");
     try {
       const booking = await api("/reservations", {
-        method: "POST", token, body: { salleId: room.id, debut: value.debut, fin: value.fin },
+        method: "POST", token, body: { salleId: room.id, debut, fin },
       });
       done(booking);
     } catch (err) {
       if (err.status === 401) endSession("Votre session a expiré. Reconnectez-vous.");
-      else setError(err.message);
+      else {
+        setError(err.message);
+        if (err.status === 409) setScheduleRevision(n => n + 1);
+      }
     } finally {
       setBusy(false);
     }
@@ -27,9 +43,25 @@ export default function RoomBooking({ room, period, token, endSession, done, can
 
   return <section className="card">
     <h2>Réserver {room.nom}</h2>
-    <form onSubmit={submit}>
-      <RoomPeriod bookable required value={value} onChange={setValue} />
-      {room.prioriteEnseignantRequise && value.debut === period.debut && value.fin === period.fin &&
+    <form onSubmit={submit} onChange={() => setError("")}>
+      <fieldset className="room-period" disabled={busy}>
+        <legend>Créneau · heure du campus</legend>
+        <p className="room-hours">Salles réservables de 8 h à 12 h et de 14 h à 18 h. Saisissez les heures au format 24 h.</p>
+        <label>Date de réservation<input type="date" name="date" value={date} required
+          onChange={e => setDate(e.target.value)} /></label>
+        <div className="pair">
+          <label>Heure de début<input type="text" name="debut" value={start} pattern={clockTime}
+            required placeholder="10:00" title="Heure sur 24 h, par exemple 10:00"
+            onChange={e => setStart(e.target.value)} /></label>
+          <label>Heure de fin<input type="text" name="fin" value={end} pattern={clockTime}
+            required placeholder="12:00" title="Heure sur 24 h, par exemple 12:00"
+            onChange={e => setEnd(e.target.value)}
+            ref={input => input?.setCustomValidity(periodError({ debut, fin }, true))} /></label>
+        </div>
+      </fieldset>
+      {date && <RoomTimetable roomId={room.id} date={date} token={token}
+        revision={scheduleRevision} endSession={endSession} />}
+      {room.prioriteEnseignantRequise && debut === period.debut && fin === period.fin &&
         <p>Cette réservation remplacera les réservations étudiantes sur ce créneau. Les étudiants concernés seront prévenus par e-mail.</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="action-group">
