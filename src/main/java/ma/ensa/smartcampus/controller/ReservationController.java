@@ -25,6 +25,17 @@ public class ReservationController {
         return ResponseEntity.created(location).body(booking);
     }
 
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ReservationDetails update(@PathVariable long id, @Valid @RequestBody ReservationRequest request, Principal actor) {
+        return service.update(id, request, actor.getName());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> cancel(@PathVariable long id, Principal actor) {
+        service.cancel(id, actor.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public List<ReservationDetails> timetable(Principal actor) {
         return service.timetable(actor.getName());

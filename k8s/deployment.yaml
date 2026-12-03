@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: smartcampus
-          image: smartcampus:1.0
+          image: smartcampus:reservations-v10
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

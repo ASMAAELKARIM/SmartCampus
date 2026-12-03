@@ -5,6 +5,7 @@ import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import ma.ensa.smartcampus.model.Reservation;
+import ma.ensa.smartcampus.model.ReservationEvent;
 import ma.ensa.smartcampus.model.ReservationMail;
 import ma.ensa.smartcampus.repository.ReservationMailRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,20 +26,23 @@ public class ReservationMailService {
     @Value("${app.registration.from}") private String from;
     @Value("${app.registration.public-url}") private String baseUrl;
 
-    void enqueue(Reservation booking) {
+    void enqueue(Reservation booking, ReservationEvent event) {
         var room = booking.getRoom();
         String location = room.getNom() + (room.getBatiment() == null ? "" : ", bâtiment " + room.getBatiment());
         String period = booking.getDebut().format(DATE) + " de " + booking.getDebut().format(TIME)
                 + " à " + booking.getFin().format(TIME) + " (heure du campus)";
         var message = new ReservationMail();
         message.setReservation(booking);
-        message.setAnnulation(booking.isAnnulee());
+        message.setEvenement(event);
         message.setDestinataire(booking.getTitulaire().getEmail());
         String body = "Votre réservation pour " + location + " le " + period;
-        message.setCorps(booking.isAnnulee()
-                ? body + " a été annulée à la suite d’une réservation prioritaire d’un enseignant.\n\n"
-                    + "Pour choisir un autre créneau, consultez le catalogue " + baseUrl.replaceAll("/+$", "") + "/salles"
-                : body + " est confirmée.");
+        message.setCorps(switch (event) {
+            case CONFIRMATION -> body + " est confirmée.";
+            case MODIFICATION -> "Votre modification est confirmée. Nouveau créneau : " + location + " le " + period + ".";
+            case ANNULATION -> body + " a été annulée à votre demande.";
+            case PRIORITE -> body + " a été annulée à la suite d’une réservation prioritaire d’un enseignant.\n\n"
+                    + "Pour choisir un autre créneau, consultez le catalogue " + baseUrl.replaceAll("/+$", "") + "/salles";
+        });
         message.setProchainEssai(clock.instant());
         messages.save(message);
     }
@@ -51,7 +55,11 @@ public class ReservationMailService {
         var email = new SimpleMailMessage();
         email.setFrom(from);
         email.setTo(message.getDestinataire());
-        email.setSubject(message.isAnnulation() ? "SmartCampus – réservation annulée" : "SmartCampus – réservation confirmée");
+        email.setSubject(switch (message.getEvenement()) {
+            case CONFIRMATION -> "SmartCampus – réservation confirmée";
+            case MODIFICATION -> "SmartCampus – réservation modifiée";
+            case ANNULATION, PRIORITE -> "SmartCampus – réservation annulée";
+        });
         email.setText(message.getCorps());
         try {
             smtp.send(email);

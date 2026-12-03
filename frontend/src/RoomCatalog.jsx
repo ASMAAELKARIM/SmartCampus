@@ -6,6 +6,7 @@ import RoomEditor from "./RoomEditor";
 import RoomPeriod from "./RoomPeriod";
 import RoomBlocks from "./RoomBlocks";
 import RoomBooking from "./RoomBooking";
+import MyReservations from "./MyReservations";
 import RoomTimetable, { campusToday, periodLabel } from "./RoomTimetable";
 
 function equipmentList(room) {
@@ -21,6 +22,7 @@ export default function RoomCatalog({ token, endSession, canManage }) {
   const [mode, setMode] = useState(null);
   const [notice, setNotice] = useState("");
   const [bookingRoom, setBookingRoom] = useState(null);
+  const [showMine, setShowMine] = useState(false);
   const [scheduleDate, setScheduleDate] = useState(campusToday);
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const path = id === null ? "/salles" + search : "/salles/" + id;
@@ -46,6 +48,12 @@ export default function RoomCatalog({ token, endSession, canManage }) {
     setSearch(query.size ? "?" + query : "");
     setRevision((value) => value + 1);
   }
+
+  if (showMine) return <MyReservations token={token} endSession={endSession} close={() => {
+    setShowMine(false);
+    setRevision(n => n + 1);
+    setNotice("");
+  }} />;
 
   if (bookingRoom) {
     const applied = new URLSearchParams(search);
@@ -76,6 +84,7 @@ export default function RoomCatalog({ token, endSession, canManage }) {
     <section className="dashboard catalog">
       <div className="dash-head">
         <h1>{id === null ? "Catalogue des salles" : "Fiche de salle"}</h1>
+        {!canManage && <button className="secondary" onClick={() => setShowMine(true)}>Mes réservations</button>}
         {canManage && id === null && <button className="primary" onClick={() => setMode("create")}>Ajouter une salle</button>}
       </div>
       {notice && <p role="status">{notice}</p>}

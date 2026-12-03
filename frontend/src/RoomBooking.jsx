@@ -10,7 +10,8 @@ function campusDateTime(date, time) {
   return date && validTime.test(time) ? date + "T" + time.padStart(5, "0") : "";
 }
 
-export default function RoomBooking({ room, period, token, endSession, done, cancel }) {
+export default function RoomBooking({ room, rooms, reservationId, period, token, endSession, done, cancel }) {
+  const [roomId, setRoomId] = useState(room.id);
   const [date, setDate] = useState(() => period.debut.slice(0, 10) || campusToday());
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const [start, setStart] = useState(period.debut.slice(11, 16));
@@ -26,8 +27,9 @@ export default function RoomBooking({ room, period, token, endSession, done, can
     setBusy(true);
     setError("");
     try {
-      const booking = await api("/reservations", {
-        method: "POST", token, body: { salleId: room.id, debut, fin },
+      const path = reservationId ? "/reservations/" + reservationId : "/reservations";
+      const booking = await api(path, {
+        method: reservationId ? "PUT" : "POST", token, body: { salleId: roomId, debut, fin },
       });
       done(booking);
     } catch (err) {
@@ -42,10 +44,13 @@ export default function RoomBooking({ room, period, token, endSession, done, can
   }
 
   return <section className="card">
-    <h2>Réserver {room.nom}</h2>
+    <h2>{reservationId ? "Modifier ma réservation" : "Réserver " + room.nom}</h2>
     <form onSubmit={submit} onChange={() => setError("")}>
       <fieldset className="room-period" disabled={busy}>
         <legend>Créneau · heure du campus</legend>
+        {rooms && <label>Salle<select value={roomId} onChange={e => setRoomId(Number(e.target.value))}>
+          {rooms.map(r => <option key={r.id} value={r.id}>{r.nom}{r.batiment && " · " + r.batiment}</option>)}
+        </select></label>}
         <p className="room-hours">Salles réservables de 8 h à 12 h et de 14 h à 18 h. Saisissez les heures au format 24 h.</p>
         <label>Date de réservation<input type="date" name="date" value={date} required
           onChange={e => setDate(e.target.value)} /></label>
@@ -59,14 +64,14 @@ export default function RoomBooking({ room, period, token, endSession, done, can
             ref={input => input?.setCustomValidity(periodError({ debut, fin }, true))} /></label>
         </div>
       </fieldset>
-      {date && <RoomTimetable roomId={room.id} date={date} token={token}
+      {date && <RoomTimetable roomId={roomId} date={date} token={token}
         revision={scheduleRevision} endSession={endSession} />}
       {room.prioriteEnseignantRequise && debut === period.debut && fin === period.fin &&
         <p>Cette réservation remplacera les réservations étudiantes sur ce créneau. Les étudiants concernés seront prévenus par e-mail.</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="action-group">
-        <button className="primary" disabled={busy}>{busy ? "Réservation en cours…" : "Confirmer la réservation"}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={cancel}>Retour au catalogue</button>
+        <button className="primary" disabled={busy}>{busy ? "Enregistrement…" : reservationId ? "Enregistrer la modification" : "Confirmer la réservation"}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={cancel}>{reservationId ? "Retour à mes réservations" : "Retour au catalogue"}</button>
       </div>
     </form>
   </section>;

@@ -14,7 +14,8 @@ public class ReservationMail {
     private Long id;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Reservation reservation;
-    private boolean annulation;
+    @Enumerated(EnumType.STRING)
+    private ReservationEvent evenement;
     private String destinataire;
     private String corps;
     private Instant prochainEssai;

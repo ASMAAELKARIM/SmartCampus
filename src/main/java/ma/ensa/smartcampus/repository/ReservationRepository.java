@@ -19,5 +19,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @EntityGraph(attributePaths = "room")
     List<Reservation> findByTitulaireEmailAndAnnuleeFalseAndFinAfterOrderByDebut(String email, LocalDateTime now);
 
+    @Query("select r.room.id from Reservation r where r.id = :id and r.titulaire.email = :email")
+    Optional<Long> ownedRoomId(long id, String email);
+
     Optional<Reservation> findByIdAndTitulaireEmail(long id, String email);
 }
