@@ -96,8 +96,8 @@ class ReservationIntegrationTest {
         mvc.perform(query.with(user(teacher).roles("TEACHER"))).andExpect(jsonPath("$.length()").value(0));
         var confirmations = mailFor(first.id());
         assertEquals(2, confirmations.size());
-        var initial = confirmations.stream().filter(m -> !m.isAnnulation()).findFirst().orElseThrow();
-        var cancelled = confirmations.stream().filter(ReservationMail::isAnnulation).findFirst().orElseThrow();
+        var initial = confirmations.stream().filter(m -> m.getEvenement() == ReservationEvent.CONFIRMATION).findFirst().orElseThrow();
+        var cancelled = confirmations.stream().filter(m -> m.getEvenement() == ReservationEvent.PRIORITE).findFirst().orElseThrow();
         assertFalse(due(cancelled.getId()));
         sender.deliver(initial.getId());
         assertTrue(due(cancelled.getId()));
@@ -149,6 +149,51 @@ class ReservationIntegrationTest {
         blocks.release(room.getId(), block.id(), "admin");
         mvc.perform(studentView).andExpect(jsonPath("$.length()").value(4))
                 .andExpect(jsonPath("$[3].etat").value("LIBRE"));
+    }
+
+    @Test
+    void ownerCanMoveAndCancelWithoutDuplicatingMessages() throws Exception {
+        var booking = bookings.create(slot(0, 2), student);
+        var other = rooms.saveAndFlush(new Room("Autre " + UUID.randomUUID(), 20, Set.of()));
+        var target = new ReservationRequest(other.getId(), start.plusHours(1), start.plusHours(2));
+        String path = "/api/reservations/" + booking.id();
+        var body = json.writeValueAsBytes(target);
+        mvc.perform(put(path).with(user(teacher).roles("TEACHER")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(path).with(user(teacher).roles("TEACHER"))).andExpect(status().isNotFound());
+        bookings.update(booking.id(), slot(0, 1), student);
+        var block = blocks.create(other.getId(), new RoomBlockRequest(target.debut(), target.fin(), "Entretien"), "admin");
+        mvc.perform(put(path).with(user(student).roles("STUDENT")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+        assertEquals(room.getId().longValue(), bookings.get(booking.id(), student).salleId());
+        assertEquals(2, mailFor(booking.id()).size());
+        blocks.release(other.getId(), block.id(), "admin");
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(put(path).with(user(student).roles("STUDENT")).contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.salleId").value(other.getId()));
+        }
+        bookings.create(slot(0, 2), teacher);
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(delete(path).with(user(student).roles("STUDENT"))).andExpect(status().isNoContent());
+        }
+        assertTrue(bookings.timetable(student).isEmpty());
+        bookings.create(target, teacher);
+        assertEquals(4, mailFor(booking.id()).size());
+        assertTrue(mailFor(booking.id()).stream().anyMatch(m -> m.getEvenement() == ReservationEvent.ANNULATION
+                && m.getCorps().contains("à votre demande")));
+    }
+
+    @Test
+    void teacherEditReplacesStudentOnlyAfterAllConflictsAreChecked() {
+        var original = bookings.create(slot(0, 1), teacher);
+        var displaced = bookings.create(slot(1, 3), student);
+        bookings.create(slot(3, 4), teacher);
+        assertThrows(ConflitException.class, () -> bookings.update(original.id(), slot(2, 4), teacher));
+        assertEquals(original, bookings.get(original.id(), teacher));
+        assertFalse(bookings.get(displaced.id(), student).annulee());
+        bookings.update(original.id(), slot(1, 3), teacher);
+        assertTrue(bookings.get(displaced.id(), student).annulee());
+        assertEquals(2, mailFor(displaced.id()).size());
     }
 
     @Test
