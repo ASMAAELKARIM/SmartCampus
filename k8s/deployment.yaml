@@ -21,6 +21,8 @@ spec:
             - configMapRef:
                 name: smartcampus-config
           env:
+            - name: REGISTRATION_PUBLIC_URL
+              value: http://localhost:8083
             - name: REGISTRATION_ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
