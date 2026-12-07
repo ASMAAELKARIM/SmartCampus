@@ -6,14 +6,14 @@ import RoomEditor from "./RoomEditor";
 import RoomPeriod from "./RoomPeriod";
 import RoomBlocks from "./RoomBlocks";
 import RoomBooking from "./RoomBooking";
-import MyReservations from "./MyReservations";
 import RoomTimetable, { campusToday, periodLabel } from "./RoomTimetable";
 
 function equipmentList(room) {
   return room.equipements.map((item) => equipment[item] || item).join(", ") || "Aucun équipement renseigné";
 }
 
-export default function RoomCatalog({ token, endSession, canManage }) {
+// « Mes réservations » est désormais une page du menu : showMine y conduit.
+export default function RoomCatalog({ token, endSession, canManage, teacher, showMine }) {
   const [filters, setFilters] = useState({ capaciteMin: "", equipement: "", batiment: "", accessiblePmr: "", debut: "", fin: "" });
   const [search, setSearch] = useState("");
   const [id, setId] = useState(null);
@@ -22,7 +22,6 @@ export default function RoomCatalog({ token, endSession, canManage }) {
   const [mode, setMode] = useState(null);
   const [notice, setNotice] = useState("");
   const [bookingRoom, setBookingRoom] = useState(null);
-  const [showMine, setShowMine] = useState(false);
   const [scheduleDate, setScheduleDate] = useState(campusToday);
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const path = id === null ? "/salles" + search : "/salles/" + id;
@@ -49,18 +48,25 @@ export default function RoomCatalog({ token, endSession, canManage }) {
     setRevision((value) => value + 1);
   }
 
-  if (showMine) return <MyReservations token={token} endSession={endSession} close={() => {
-    setShowMine(false);
-    setRevision(n => n + 1);
+  function openRoom(room) {
     setNotice("");
-  }} />;
+    setScheduleDate(new URLSearchParams(search).get("debut")?.slice(0, 10) || campusToday());
+    setId(room.id);
+  }
 
   if (bookingRoom) {
     const applied = new URLSearchParams(search);
-    return <RoomBooking room={bookingRoom} token={token} endSession={endSession}
+    return <RoomBooking room={bookingRoom} token={token} endSession={endSession} teacher={teacher}
       period={{ debut: applied.get("debut") || "", fin: applied.get("fin") || "" }}
-      cancel={() => setBookingRoom(null)} done={booking => {
-        setNotice("Réservation confirmée pour " + booking.salle + " le " + periodLabel(booking.debut, booking.fin) + ".");
+      cancel={() => setBookingRoom(null)} done={(booking, series) => {
+        const when = booking.salle + " le " + periodLabel(booking.debut, booking.fin);
+        setNotice(series
+          ? "Série enregistrée pour " + booking.salle + " : " + series.reservees.length + " date(s) réservée(s)"
+            + (series.ignorees.length ? ", " + series.ignorees.length + " ignorée(s)" : "")
+            + ". Le récapitulatif vous a été envoyé par e-mail."
+          : booking.statut === "EN_ATTENTE"
+          ? "Demande enregistrée pour " + when + ". Elle attend la validation d’un administrateur : " + booking.motif
+          : "Réservation confirmée pour " + when + ".");
         setScheduleDate(booking.debut.slice(0, 10));
         setId(booking.salleId);
         setBookingRoom(null);
@@ -84,12 +90,17 @@ export default function RoomCatalog({ token, endSession, canManage }) {
     <section className="dashboard catalog">
       <div className="dash-head">
         <h1>{id === null ? "Catalogue des salles" : "Fiche de salle"}</h1>
-        {!canManage && <button className="secondary" onClick={() => setShowMine(true)}>Mes réservations</button>}
+        {!canManage && <button className="secondary" onClick={showMine}>Mes réservations</button>}
         {canManage && id === null && <button className="primary" onClick={() => setMode("create")}>Ajouter une salle</button>}
       </div>
+      {id === null && <p className="room-hours">{canManage
+        ? "Ouvrez une salle pour la modifier, consulter son planning ou la bloquer pour maintenance."
+        : "Indiquez d’abord votre créneau : seules les salles libres s’affichent. Ouvrez ensuite une salle pour voir son planning, ou réservez-la directement."}</p>}
       {notice && <p role="status">{notice}</p>}
       {id === null ? (
         <form className="filters" onSubmit={searchRooms}>
+          {/* « Quand ? » d'abord : c'est la première question de qui cherche une salle. */}
+          <RoomPeriod bookable value={filters} onChange={setFilters} />
           <label>Bâtiment
             <input maxLength={100} value={filters.batiment} onChange={(e) => setFilters({ ...filters, batiment: e.target.value })} />
           </label>
@@ -108,7 +119,6 @@ export default function RoomCatalog({ token, endSession, canManage }) {
               {Object.entries(equipment).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
-          <RoomPeriod bookable value={filters} onChange={setFilters} />
           <button className="primary">Rechercher</button>
         </form>
       ) : <button className="link-btn" onClick={() => setId(null)}>Retour aux résultats</button>}
@@ -126,10 +136,13 @@ export default function RoomCatalog({ token, endSession, canManage }) {
               <dt>Accessibilité PMR</dt><dd>{current.data.accessiblePmr == null ? "À renseigner" : current.data.accessiblePmr ? "Accessible" : "Non accessible"}</dd>
               <dt>Capacité</dt><dd>{current.data.capacite} places</dd>
               <dt>Équipements</dt><dd>{equipmentList(current.data)}</dd>
+              <dt>Réservation</dt><dd>{current.data.validationRequise ? "Soumise à validation administrative" : "Confirmation immédiate"}</dd>
             </dl>
-            {canManage && <div className="action-group">
+            {canManage ? <div className="action-group">
               <button className="secondary" onClick={() => setMode("edit")}>Modifier</button>
               <button className="secondary" onClick={() => setMode("delete")}>Supprimer</button>
+            </div> : <div className="action-group">
+              <button className="primary" onClick={() => setBookingRoom(current.data)}>Réserver cette salle</button>
             </div>}
             <RoomTimetable roomId={id} date={scheduleDate} setDate={setScheduleDate} token={token}
               revision={scheduleRevision} endSession={endSession} />
@@ -144,11 +157,7 @@ export default function RoomCatalog({ token, endSession, canManage }) {
               <li key={room.id}>
                 <button type="button" className="room-card" aria-label={room.nom}
                   aria-describedby={"room-info-" + room.id}
-                  onClick={() => {
-                    setNotice("");
-                    setScheduleDate(new URLSearchParams(search).get("debut")?.slice(0, 10) || campusToday());
-                    setId(room.id);
-                  }}>
+                  onClick={() => openRoom(room)}>
                   <span className="room-card-building">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21h16M6 21V4h10v17m0-12h3v12M9 8h1m2 0h1m-4 4h1m2 0h1m-4 9v-5h4v5"/></svg>
                     {room.batiment ? "Bâtiment · " + room.batiment : "Bâtiment à renseigner"}
@@ -165,11 +174,16 @@ export default function RoomCatalog({ token, endSession, canManage }) {
                         <span className="equipment-tag" key={item}>{equipment[item] || item}</span>
                       )) : <span>Aucun équipement renseigné</span>}
                     </span>
+                    {room.validationRequise && <span className="equipment-tag">Sur validation</span>}
                   </span>
                 </button>
-                {!canManage && <button className="secondary book-room" aria-label={"Réserver " + room.nom} onClick={() => setBookingRoom(room)}>
-                  {room.prioriteEnseignantRequise ? "Réserver en priorité" : "Réserver"}
-                </button>}
+                {/* Les actions sont posées dans le bas de la carte (voir .room-actions). */}
+                {!canManage && <div className="room-actions">
+                  <button className="primary book-room" aria-label={"Réserver " + room.nom} onClick={() => setBookingRoom(room)}>
+                    {room.prioriteEnseignantRequise ? "Réserver en priorité" : "Réserver"}
+                  </button>
+                  <button className="secondary" aria-label={"Planning de " + room.nom} onClick={() => openRoom(room)}>Planning</button>
+                </div>}
               </li>
             ))}
           </ul>

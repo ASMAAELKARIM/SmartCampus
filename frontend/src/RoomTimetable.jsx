@@ -21,6 +21,16 @@ export function campusToday() {
   return [part("year"), part("month"), part("day")].join("-");
 }
 
+/** Date et heure du campus au format "AAAA-MM-JJTHH:MM", comparable aux créneaux de l'API. */
+export function campusNow() {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Africa/Casablanca", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const part = name => parts.find(item => item.type === name).value;
+  return [part("year"), part("month"), part("day")].join("-") + "T" + part("hour") + ":" + part("minute");
+}
+
 export default function RoomTimetable({ roomId, date, setDate, token, revision, endSession }) {
   const [result, setResult] = useState(null);
   const path = "/salles/" + roomId + "/emploi-du-temps?date=" + date;

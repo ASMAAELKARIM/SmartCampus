@@ -6,4 +6,4 @@ import ma.ensa.smartcampus.model.TypeEquipement;
 
 public record RoomDetails(Long id, String nom, Integer capacite, List<TypeEquipement> equipements,
         LocalDateTime dateCreation, LocalDateTime dateModification, String batiment, Boolean accessiblePmr,
-        boolean prioriteEnseignantRequise) {}
+        boolean prioriteEnseignantRequise, boolean validationRequise) {}

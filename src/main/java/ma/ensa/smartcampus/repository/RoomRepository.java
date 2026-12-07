@@ -19,7 +19,9 @@ public interface RoomRepository extends JpaRepository<Room, Long>, JpaSpecificat
     java.util.Optional<Room> lockForScheduling(long id);
 
     @org.springframework.data.jpa.repository.Query("""
-            select distinct r.room.id from Reservation r where r.annulee = false
+            select distinct r.room.id from Reservation r
+            where r.statut in (ma.ensa.smartcampus.model.StatutReservation.CONFIRMEE,
+                               ma.ensa.smartcampus.model.StatutReservation.EN_ATTENTE)
               and r.room.id in :ids and r.debut < :fin and r.fin > :debut
             """)
     java.util.Set<Long> reservedRooms(List<Long> ids, java.time.LocalDateTime debut, java.time.LocalDateTime fin);

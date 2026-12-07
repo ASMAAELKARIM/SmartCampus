@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, onForgot }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function login(event) {
@@ -44,6 +44,10 @@ export default function Login({ onLogin }) {
           {busy ? "Connexion…" : "Se connecter"}
         </button>
       </form>
+      <a href="/mot-de-passe" className="link-btn" onClick={(event) => {
+        event.preventDefault();
+        onForgot();
+      }}>Mot de passe oublié ?</a>
     </section>
   );
 }

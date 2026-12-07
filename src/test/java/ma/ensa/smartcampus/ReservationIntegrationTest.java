@@ -8,7 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.concurrent.*;
 import ma.ensa.smartcampus.dto.*;
@@ -43,11 +48,16 @@ class ReservationIntegrationTest {
     @Autowired ReservationMailService sender;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired ReservationRepository reservationRows;
     @MockBean JavaMailSender smtp;
+    static final ZoneId CAMPUS = ZoneId.of("Africa/Casablanca");
     Room room;
     String student;
     String teacher;
-    final LocalDateTime start = LocalDateTime.parse("2050-03-15T08:00");
+    // Un lundi entre 2 et 8 jours devant nous : dans l’horizon de réservation, plus de 24 h à l’avance,
+    // et les jours suivants restent dans la même semaine.
+    final LocalDateTime start = LocalDate.now(CAMPUS).plusDays(2)
+            .with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY)).atTime(8, 0);
 
     @BeforeEach
     void setup() {
@@ -72,6 +82,9 @@ class ReservationIntegrationTest {
     private List<ReservationMail> mailFor(long id) {
         return notifications.findAll().stream().filter(m -> m.getReservation().getId() == id).toList();
     }
+    private List<ReservationDetails> active(String email) {
+        return bookings.timetable(email).stream().filter(r -> r.statut().actif()).toList();
+    }
     private boolean due(long id) {
         return notifications.pending(Instant.now(), PageRequest.of(0, 1000)).contains(id);
     }
@@ -90,8 +103,8 @@ class ReservationIntegrationTest {
         mvc.perform(query.with(user(student).roles("STUDENT"))).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(query.with(user(teacher).roles("TEACHER"))).andExpect(jsonPath("$[0].prioriteEnseignantRequise").value(true));
         var second = bookings.create(slot(1, 2), teacher);
-        assertTrue(bookings.get(first.id(), student).annulee());
-        assertTrue(bookings.timetable(student).isEmpty());
+        assertEquals(StatutReservation.REMPLACEE, bookings.get(first.id(), student).statut());
+        assertTrue(active(student).isEmpty());
         assertEquals(List.of(second), bookings.timetable(teacher));
         mvc.perform(query.with(user(teacher).roles("TEACHER"))).andExpect(jsonPath("$.length()").value(0));
         var confirmations = mailFor(first.id());
@@ -110,7 +123,7 @@ class ReservationIntegrationTest {
         assertTrue(sent.get(0).getText().contains(room.getBatiment()));
         assertArrayEquals(new String[]{student}, sent.get(1).getTo());
         assertTrue(sent.get(1).getText().contains("/salles"));
-        assertTrue(sent.get(1).getText().contains("15/03/2050 de 08:00 à 10:00"));
+        assertTrue(sent.get(1).getText().contains(start.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + " de 08:00 à 10:00"));
         assertArrayEquals(new String[]{teacher}, sent.get(2).getTo());
     }
 
@@ -176,7 +189,7 @@ class ReservationIntegrationTest {
         for (int i = 0; i < 2; i++) {
             mvc.perform(delete(path).with(user(student).roles("STUDENT"))).andExpect(status().isNoContent());
         }
-        assertTrue(bookings.timetable(student).isEmpty());
+        assertTrue(active(student).isEmpty());
         bookings.create(target, teacher);
         assertEquals(4, mailFor(booking.id()).size());
         assertTrue(mailFor(booking.id()).stream().anyMatch(m -> m.getEvenement() == ReservationEvent.ANNULATION
@@ -190,9 +203,9 @@ class ReservationIntegrationTest {
         bookings.create(slot(3, 4), teacher);
         assertThrows(ConflitException.class, () -> bookings.update(original.id(), slot(2, 4), teacher));
         assertEquals(original, bookings.get(original.id(), teacher));
-        assertFalse(bookings.get(displaced.id(), student).annulee());
+        assertEquals(StatutReservation.CONFIRMEE, bookings.get(displaced.id(), student).statut());
         bookings.update(original.id(), slot(1, 3), teacher);
-        assertTrue(bookings.get(displaced.id(), student).annulee());
+        assertEquals(StatutReservation.REMPLACEE, bookings.get(displaced.id(), student).statut());
         assertEquals(2, mailFor(displaced.id()).size());
     }
 
@@ -201,7 +214,7 @@ class ReservationIntegrationTest {
         var first = bookings.create(slot(0, 1), student);
         bookings.create(slot(1, 2), teacher);
         assertThrows(ConflitException.class, () -> bookings.create(slot(0, 2), teacher));
-        assertFalse(bookings.get(first.id(), student).annulee());
+        assertEquals(StatutReservation.CONFIRMEE, bookings.get(first.id(), student).statut());
         assertEquals(1, mailFor(first.id()).size());
         assertThrows(ConflitException.class, () -> blocks.create(room.getId(),
                 new RoomBlockRequest(start, start.plusHours(1), "Entretien"), "admin"));
@@ -255,8 +268,8 @@ class ReservationIntegrationTest {
             }
             results.get(0).get(15, TimeUnit.SECONDS);
             assertTrue(results.get(1).get(15, TimeUnit.SECONDS));
-            assertTrue(bookings.timetable(student).isEmpty());
-            assertEquals(1, bookings.timetable(teacher).size());
+            assertTrue(active(student).isEmpty());
+            assertEquals(1, active(teacher).size());
         } finally { pool.shutdownNow(); }
     }
 }
