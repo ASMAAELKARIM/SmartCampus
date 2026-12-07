@@ -19,13 +19,11 @@ public class StatusController {
 
     private final DatabaseHealthService database;
 
-    /** Sonde de vivacité : répond tant que l'application est en vie. */
     @GetMapping("/health")
     public HealthResponse health() {
         return new HealthResponse("UP");
     }
 
-    /** Sonde de disponibilité : échoue si la base de données est injoignable. */
     @GetMapping("/health/ready")
     public ResponseEntity<ReadinessResponse> ready() {
         if (database.isAvailable()) {
