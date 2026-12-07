@@ -20,5 +20,17 @@ public class Reservation {
     private Utilisateur titulaire;
     private LocalDateTime debut;
     private LocalDateTime fin;
-    private boolean annulee;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StatutReservation statut;
+    /** Raison du statut actuel (attente, refus, annulation, remplacement, libération). */
+    @Column(length = 300)
+    private String motif;
+    /** Moment où le titulaire a confirmé sa présence. */
+    @Column(name = "presence_le")
+    private LocalDateTime presenceLe;
+    /** Série d'origine pour une réservation récurrente (estRecurrente du diagramme de classes). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "serie_id")
+    private ReservationSerie serie;
 }

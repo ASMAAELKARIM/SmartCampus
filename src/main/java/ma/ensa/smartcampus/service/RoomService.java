@@ -72,7 +72,7 @@ public class RoomService {
     private RoomDetails details(Room room, boolean priorityRequired) {
         return new RoomDetails(room.getId(), room.getNom(), room.getCapacite(),
                 room.getEquipements().stream().sorted().toList(), room.getDateCreation(), room.getDateModification(),
-                room.getBatiment(), room.getAccessiblePmr(), priorityRequired);
+                room.getBatiment(), room.getAccessiblePmr(), priorityRequired, room.isValidationRequise());
     }
 
     public List<Room> getAllRooms() {
@@ -101,6 +101,7 @@ public class RoomService {
             var room = new Room(nom, request.capacite(), equipementsDe(request));
             room.setBatiment(batiment);
             room.setAccessiblePmr(request.accessiblePmr());
+            room.setValidationRequise(Boolean.TRUE.equals(request.validationRequise()));
             return rooms.saveAndFlush(room);
         } catch (DataIntegrityViolationException exception) {
             // La contrainte d'unicité de la base protège contre une création concurrente.
@@ -123,6 +124,7 @@ public class RoomService {
         salle.setCapacite(request.capacite());
         salle.setBatiment(batiment);
         salle.setAccessiblePmr(request.accessiblePmr());
+        salle.setValidationRequise(Boolean.TRUE.equals(request.validationRequise()));
         salle.getEquipements().clear();
         salle.getEquipements().addAll(equipementsDe(request));
         try {

@@ -44,9 +44,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/login", "/api/health", "/api/health/ready").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/salles", "/connexion", "/inscription",
-                                "/inscription.html", "/assets/**").permitAll()
+                                "/inscription.html", "/mot-de-passe", "/accueil", "/mes-reservations",
+                                "/admin/inscriptions", "/admin/comptes", "/admin/reservations", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/inscriptions", "/api/inscriptions/email/renvoyer",
-                                "/api/inscriptions/email/confirmer", "/api/inscriptions/mfa/activer").permitAll()
+                                "/api/inscriptions/email/confirmer", "/api/inscriptions/mfa/activer",
+                                "/api/mot-de-passe/oubli", "/api/mot-de-passe/reinitialiser").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/salles", "/api/salles/**").authenticated()
                         .requestMatchers(HttpMethod.HEAD, "/api/salles", "/api/salles/**").authenticated()
                         .requestMatchers("/api/salles", "/api/salles/**").hasAnyRole("ADMIN", "SUPERADMIN")

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class RoomController {
     private final RoomService rooms;
     private final RoomScheduleService schedules;
+    private final ma.ensa.smartcampus.service.BookingPolicy policy;
 
     @GetMapping("/{id}/emploi-du-temps")
     public List<RoomScheduleSlot> schedule(@PathVariable long id,
@@ -40,7 +41,7 @@ public class RoomController {
 
     @GetMapping
     public List<RoomDetails> list(@Valid @ModelAttribute RoomFilter filter, jakarta.servlet.http.HttpServletRequest request) {
-        return rooms.search(filter, request.isUserInRole("TEACHER"));
+        return rooms.search(filter, policy.teacherMayReplaceStudents(request.isUserInRole("TEACHER"), filter.debut()));
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)

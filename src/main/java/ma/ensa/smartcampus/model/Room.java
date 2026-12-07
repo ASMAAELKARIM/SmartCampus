@@ -53,6 +53,11 @@ public class Room {
     @Column(name = "accessible_pmr")
     private Boolean accessiblePmr;
 
+    /** Salle sensible (amphithéâtre, laboratoire…) : toute réservation attend un administrateur. */
+    @Setter
+    @Column(name = "validation_requise", nullable = false)
+    private boolean validationRequise;
+
     @Setter
     @NotNull(message = "La capacité de la salle est obligatoire.")
     @Positive(message = "La capacité de la salle doit être strictement positive.")

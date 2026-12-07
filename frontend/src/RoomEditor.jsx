@@ -15,6 +15,7 @@ export default function RoomEditor({ mode, room, token, cancel, done, endSession
       nom: form.get("nom").trim(), batiment: form.get("batiment").trim(),
       capacite: Number(form.get("capacite")), equipements: form.getAll("equipements"),
       accessiblePmr: pmr === "" ? null : pmr === "true",
+      validationRequise: form.get("validationRequise") === "true",
     };
     setBusy(true);
     setError("");
@@ -43,6 +44,11 @@ export default function RoomEditor({ mode, room, token, cancel, done, endSession
               <option value="">À renseigner</option><option value="true">Accessible</option><option value="false">Non accessible</option>
             </select></label>
           </div>
+          <label>Réservations
+            <select name="validationRequise" defaultValue={String(room?.validationRequise ?? false)}>
+              <option value="false">Confirmation immédiate (règles automatiques)</option>
+              <option value="true">Soumises à validation administrative (amphithéâtre, laboratoire…)</option>
+            </select></label>
           <fieldset><legend>Équipements</legend>
             <div className="room-equipment">{Object.entries(equipment).map(([key, label]) =>
               <label key={key}><input type="checkbox" name="equipements" value={key}

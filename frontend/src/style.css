@@ -404,8 +404,15 @@ dd {
   color: #765519;
   background: #f9f2df;
 }
+.status.CONFIRMEE {
+  color: #186144;
+  background: #e2f2e8;
+}
 .status.BLOQUE,
-.status.REFUSE {
+.status.REFUSE,
+.status.REFUSEE,
+.status.REMPLACEE,
+.status.LIBEREE {
   color: #8c4034;
   background: #f9ece6;
 }
@@ -561,6 +568,10 @@ dd {
   font-size: 0.86rem;
 }
 .equipment-tag { background: #eff4ef; border-radius: 0.4rem; padding: 0.15rem 0.5rem; }
+.series-preview { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.4rem; }
+.series-preview li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; }
+.series-preview small { flex-basis: 100%; color: #54685c; }
+label.checkbox { display: flex; align-items: center; gap: 0.5rem; }
 @media (max-width: 900px) { .room-results { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .room-results { grid-template-columns: minmax(0, 1fr); } }
 
@@ -616,7 +627,9 @@ dd {
 .room-blocks ul { padding-left: 1.25rem; }
 .room-blocks li { margin: 0.75rem 0; overflow-wrap: anywhere; }
 .room-blocks .notice { margin-top: 1rem; }
-.catalog .room-period { grid-column: 1 / -2; }
+/* « Quand ? » occupe la première ligne de la recherche ; le bouton se place en fin de ligne. */
+.catalog .room-period { grid-column: 1 / -1; }
+.catalog .filters > button.primary { grid-column: -2 / -1; }
 .room-period .pair > label { min-width: 0; }
 @media (min-width: 761px) {
   .catalog .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -624,8 +637,11 @@ dd {
 @media (max-width: 760px) { .catalog .room-period { grid-column: 1 / -1; } }
 
 .room-hours { margin: 0 0 0.5rem; font-size: 0.9rem; }
-.room-results li:has(.book-room) { display: flex; flex-direction: column; gap: .4rem; }
-.room-results .book-room { align-self: flex-start; }
+/* Actions de réservation posées dans le bas de la carte de salle. */
+.room-results li:has(.room-actions) { position: relative; }
+.room-results li:has(.room-actions) .room-card { padding-bottom: 4.6rem; }
+.room-actions { position: absolute; left: 1.4rem; right: 1.4rem; bottom: 1.2rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.room-actions button { font-size: .92rem; padding: .42rem .95rem; }
 .room-timetable { margin-top: 1.5rem; }
 .room-timetable label { max-width: 16rem; }
 .room-timetable table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
@@ -634,3 +650,91 @@ dd {
 .slot-state { display: inline-block; padding: .15rem .6rem; border-radius: .35rem; background: #e5edf8; color: #223d67; }
 .slot-state.libre { background: #e2f2e8; color: #24583d; }
 .slot-state.bloque { background: #f6e9de; color: #713d23; }
+
+/* ---- Navigation par profil (mêmes couleurs que le reste de l'application) ---- */
+.main-links { display: flex; align-items: center; gap: 1.25rem; }
+.main-links a { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 .35rem;
+  border-radius: 999px;
+  background: #185a46;
+  color: white;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.account-icon.labelled {
+  display: flex;
+  gap: .4rem;
+  width: auto;
+  padding: 0 .7rem;
+  border-radius: 22px;
+  font-size: .9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .account-icon.labelled { width: 44px; padding: 0; justify-content: center; }
+  .account-icon.labelled span { display: none; }
+}
+@media (max-width: 760px) {
+  .top-inner { flex-wrap: wrap; padding-top: .6rem; padding-bottom: .5rem; }
+  .top-inner nav { width: 100%; justify-content: space-between; }
+  .main-links { gap: .9rem; overflow-x: auto; }
+}
+
+/* ---- Accueil ---- */
+.home { display: grid; gap: 1.35rem; }
+.home-space { margin: 0 0 .3rem; color: #52695f; font-weight: 600; font-size: .9rem; }
+.home .list-panel { padding: clamp(18px, 3vw, 28px); }
+.home .list-panel h2 { font-size: 1.15rem; margin-bottom: .8rem; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.home-today { border-top: 4px solid #28644e; }
+.home-list { list-style: none; padding: 0; margin: 0 0 .8rem; display: grid; gap: .7rem; }
+.home-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid #e2e9e4;
+  overflow-wrap: anywhere;
+}
+.home-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.home-rules { padding-left: 1.1rem; margin: 0; color: #4c6158; }
+.home-rules li { margin: .3rem 0; }
+.meter-row { margin-bottom: .9rem; }
+.meter-label { display: flex; justify-content: space-between; gap: .6rem; font-size: .92rem; margin-bottom: .3rem; }
+.meter { height: 10px; background: #e2ebe5; border-radius: 10px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: #185a46; border-radius: 10px; }
+.meter span.full { background: #d49b36; }
+.home-shortcuts { display: grid; gap: .6rem; }
+.home-shortcut {
+  display: grid;
+  gap: .15rem;
+  text-align: left;
+  padding: .8rem 1rem;
+  border: 1px solid #cbd9d1;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+}
+.home-shortcut:hover { border-color: #44816c; }
+.home-shortcut span { font-size: .88rem; color: #52695f; font-weight: 400; }
+.home-shortcut.primary { background: #185a46; border-color: #185a46; color: white; }
+.home-shortcut.primary span { color: #dceadf; }
+.home-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.home-stat { display: grid; gap: .5rem; align-content: start; }
+.home-stat-value { font-size: 2.4rem; font-weight: 750; color: #184e41; line-height: 1; letter-spacing: -.03em; }
+.home-stat h2 { margin: 0; }
+.home-stat button { justify-self: start; }
+@media (max-width: 760px) {
+  .home-grid, .home-stats { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Même espacement entre les blocs que le catalogue des salles. */
+.reservations-page { display: grid; gap: 1.35rem; }
+.reservations-page > h2 { margin: .4rem 0 0; }

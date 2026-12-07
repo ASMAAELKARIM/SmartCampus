@@ -6,6 +6,7 @@ import jakarta.persistence.criteria.Root;
 import java.time.LocalDateTime;
 import ma.ensa.smartcampus.model.RoomBlock;
 import ma.ensa.smartcampus.model.Reservation;
+import ma.ensa.smartcampus.model.StatutReservation;
 import ma.ensa.smartcampus.entity.Etudiant;
 import java.util.ArrayList;
 import ma.ensa.smartcampus.dto.RoomFilter;
@@ -39,10 +40,14 @@ public final class RoomSpecifications {
                 predicates.add(builder.not(builder.exists(conflicts)));
                 var occupied = query.subquery(Integer.class);
                 var booking = occupied.from(Reservation.class);
-                var overlap = builder.and(builder.equal(booking.get("room"), room), builder.isFalse(booking.get("annulee")),
+                var overlap = builder.and(builder.equal(booking.get("room"), room),
+                        booking.get("statut").in(StatutReservation.ACTIFS),
                         builder.lessThan(booking.get("debut"), filter.fin()), builder.greaterThan(booking.get("fin"), filter.debut()));
                 if (teacher) {
-                    overlap = builder.and(overlap, builder.notEqual(booking.join("titulaire").type(), Etudiant.class));
+                    // Les réservations étudiantes ne gênent pas un enseignant prioritaire,
+                    // sauf dans une salle soumise à validation (pas de remplacement automatique).
+                    overlap = builder.and(overlap, builder.or(builder.isTrue(room.get("validationRequise")),
+                            builder.notEqual(booking.join("titulaire").type(), Etudiant.class)));
                 }
                 occupied.select(builder.literal(1)).where(overlap);
                 predicates.add(builder.not(builder.exists(occupied)));

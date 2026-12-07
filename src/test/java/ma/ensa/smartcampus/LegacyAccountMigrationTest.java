@@ -24,7 +24,7 @@ class LegacyAccountMigrationTest {
                     VALUES ('Ancien@USMS.AC.MA', 'hachage-existant', 'ADMIN')
                     """);
             var flyway = Flyway.configure().dataSource(url, "sa", "").baselineOnMigrate(true).load();
-            assertEquals(9, flyway.migrate().migrationsExecuted);
+            assertEquals(12, flyway.migrate().migrationsExecuted);
             assertEquals(0, flyway.migrate().migrationsExecuted);
 
             var row = session.createNativeQuery("""

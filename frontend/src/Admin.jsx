@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import CreateAdministrator from "./CreateAdministrator";
+import AdminReservations from "./AdminReservations";
 
 const roles = { SUPERADMIN: "Super administrateur", STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur" };
 const statuses = { EN_ATTENTE: "En attente", ACTIF: "Actif", REFUSE: "Refusé", BLOQUE: "Bloqué" };
@@ -47,8 +48,8 @@ function Filters({ apply }) {
   );
 }
 
-export default function Dashboard({ session, endSession }) {
-  const [tab, setTab] = useState("review");
+// L'onglet vient de l'adresse de la page (/admin/inscriptions, /admin/comptes, /admin/reservations).
+export default function Dashboard({ session, endSession, tab, onTab }) {
   const [filters, setFilters] = useState(emptyFilters);
   const [revision, setRevision] = useState(0);
   const [rows, setRows] = useState(null);
@@ -57,9 +58,11 @@ export default function Dashboard({ session, endSession }) {
   const [decision, setDecision] = useState(null);
   const [saving, setSaving] = useState(false);
   const review = tab === "review";
+  const bookings = tab === "reservations";
   const isRoot = session.me.role === "SUPERADMIN";
 
   useEffect(() => {
+    if (bookings) return undefined;
     const aborter = new AbortController();
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     const path = review ? "/admin/inscriptions" : "/admin/users?" + query;
@@ -76,13 +79,17 @@ export default function Dashboard({ session, endSession }) {
         else setError(err.message);
       });
     return () => aborter.abort();
-  }, [review, filters, revision, session.token, endSession]);
+  }, [bookings, review, filters, revision, session.token, endSession]);
 
-  function selectTab(value) {
-    setTab(value);
+  // Changer d'onglet (par le menu ou les boutons) repart d'une vue propre.
+  useEffect(() => {
     setFilters(emptyFilters);
     setDecision(null);
     setNotice("");
+  }, [tab]);
+
+  function selectTab(value) {
+    if (value !== tab) onTab(value);
   }
   function choose(row, to, label) {
     setDecision({ row, to, label });
@@ -122,10 +129,14 @@ export default function Dashboard({ session, endSession }) {
         <button aria-pressed={review} onClick={() => selectTab("review")} disabled={saving}>
           Inscriptions à traiter
         </button>
-        <button aria-pressed={!review} onClick={() => selectTab("users")} disabled={saving}>
+        <button aria-pressed={tab === "users"} onClick={() => selectTab("users")} disabled={saving}>
           Comptes utilisateurs
         </button>
+        <button aria-pressed={bookings} onClick={() => selectTab("reservations")} disabled={saving}>
+          Réservations
+        </button>
       </div>
+      {bookings ? <AdminReservations token={session.token} endSession={endSession} /> :
       <div className="list-panel">
         <div className="list-head">
           <h2>{review ? "Dossiers complets" : "Utilisateurs"}</h2>
@@ -232,7 +243,7 @@ export default function Dashboard({ session, endSession }) {
             </table>
           </div>
         )}
-      </div>
+      </div>}
     </section>
   );
 }
