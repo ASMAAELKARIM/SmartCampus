@@ -8,6 +8,7 @@ import ma.ensa.smartcampus.entity.AccountStatus;
 import ma.ensa.smartcampus.entity.Administrateur;
 import ma.ensa.smartcampus.entity.Enseignant;
 import ma.ensa.smartcampus.entity.Etudiant;
+import ma.ensa.smartcampus.entity.Technicien;
 import ma.ensa.smartcampus.entity.Utilisateur;
 import ma.ensa.smartcampus.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,6 +43,12 @@ public class AccountCreationService {
 
     public Administrateur administrator(String email, String password, String firstName, String lastName) {
         var user = new Administrateur();
+        initialize(user, email, password, firstName, lastName);
+        return user;
+    }
+
+    public Technicien technician(String email, String password, String firstName, String lastName) {
+        var user = new Technicien();
         initialize(user, email, password, firstName, lastName);
         return user;
     }

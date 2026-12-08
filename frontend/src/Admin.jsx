@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import CreateAdministrator from "./CreateAdministrator";
 import AdminReservations from "./AdminReservations";
+import AdminLostFound from "./AdminLostFound";
+import AdminIncidents from "./AdminIncidents";
 
-const roles = { SUPERADMIN: "Super administrateur", STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur" };
+const roles = { SUPERADMIN: "Super administrateur", STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur",
+  TECHNICIAN: "Technicien" };
 const statuses = { EN_ATTENTE: "En attente", ACTIF: "Actif", REFUSE: "Refusé", BLOQUE: "Bloqué" };
 
 const emptyFilters = { role: "", status: "", email: "" };
@@ -59,10 +62,12 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
   const [saving, setSaving] = useState(false);
   const review = tab === "review";
   const bookings = tab === "reservations";
+  const maintenance = tab === "incidents";
+  const lost = tab === "objets";
   const isRoot = session.me.role === "SUPERADMIN";
 
   useEffect(() => {
-    if (bookings) return undefined;
+    if (bookings || maintenance || lost) return undefined;
     const aborter = new AbortController();
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     const path = review ? "/admin/inscriptions" : "/admin/users?" + query;
@@ -79,7 +84,7 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
         else setError(err.message);
       });
     return () => aborter.abort();
-  }, [bookings, review, filters, revision, session.token, endSession]);
+  }, [bookings, maintenance, lost, review, filters, revision, session.token, endSession]);
 
   // Changer d'onglet (par le menu ou les boutons) repart d'une vue propre.
   useEffect(() => {
@@ -125,6 +130,9 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
       </div>
       {isRoot && <CreateAdministrator token={session.token} endSession={endSession}
         onCreated={() => setRevision((value) => value + 1)} />}
+      {tab === "users" && <CreateAdministrator token={session.token} endSession={endSession}
+        path="/admin/techniciens" title="Créer un technicien"
+        onCreated={() => setRevision((value) => value + 1)} />}
       <div className="tabs" aria-label="Vue administrative">
         <button aria-pressed={review} onClick={() => selectTab("review")} disabled={saving}>
           Inscriptions à traiter
@@ -135,8 +143,16 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
         <button aria-pressed={bookings} onClick={() => selectTab("reservations")} disabled={saving}>
           Réservations
         </button>
+        <button aria-pressed={maintenance} onClick={() => selectTab("incidents")} disabled={saving}>
+          Incidents
+        </button>
+        <button aria-pressed={lost} onClick={() => selectTab("objets")} disabled={saving}>
+          Objets perdus
+        </button>
       </div>
-      {bookings ? <AdminReservations token={session.token} endSession={endSession} /> :
+      {bookings ? <AdminReservations token={session.token} endSession={endSession} />
+        : maintenance ? <AdminIncidents token={session.token} endSession={endSession} />
+        : lost ? <AdminLostFound token={session.token} endSession={endSession} /> :
       <div className="list-panel">
         <div className="list-head">
           <h2>{review ? "Dossiers complets" : "Utilisateurs"}</h2>

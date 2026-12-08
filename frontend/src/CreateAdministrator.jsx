@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { api } from "./api";
 
-export default function CreateAdministrator({ token, endSession, onCreated }) {
+// Sert aussi à créer un technicien (SC-50) : même formulaire, autre adresse d'API et autre titre.
+export default function CreateAdministrator({ token, endSession, onCreated,
+  path = "/superadmin/administrateurs", title = "Créer un administrateur" }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -13,7 +15,7 @@ export default function CreateAdministrator({ token, endSession, onCreated }) {
     setError("");
     setNotice("");
     try {
-      const account = await api("/superadmin/administrateurs", {
+      const account = await api(path, {
         method: "POST", token, body: Object.fromEntries(new FormData(form)),
       });
       form.reset();
@@ -29,7 +31,7 @@ export default function CreateAdministrator({ token, endSession, onCreated }) {
 
   return (
     <details className="list-panel admin-create">
-      <summary>Créer un administrateur</summary>
+      <summary>{title}</summary>
       <form onSubmit={submit}>
         <div className="pair">
           <label>Prénom<input name="firstName" required maxLength={255} /></label>

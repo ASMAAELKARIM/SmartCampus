@@ -299,6 +299,29 @@ public class ReservationService {
         return adminDetails(booking);
     }
 
+    // ---------------------------------------------------------------- indisponibilité d'une salle (SC-43)
+
+    /** Réservations qu'un blocage commençant maintenant toucherait : affichées avant confirmation. */
+    public List<AdminReservationDetails> affectedByUnavailability(long roomId) {
+        return reservations.activeFrom(roomId, policy.now(), StatutReservation.ACTIFS).stream()
+                .map(this::adminDetails).toList();
+    }
+
+    /**
+     * Annule explicitement chaque réservation encore active de la salle, avec un e-mail au titulaire
+     * (motif + salles libres équivalentes). Renvoie le nombre de réservations annulées.
+     */
+    @Transactional
+    public int cancelForUnavailability(long roomId, String motif, String actor) {
+        lockRoom(roomId);
+        var affected = reservations.activeFrom(roomId, policy.now(), StatutReservation.ACTIFS);
+        for (var booking : affected) {
+            change(booking, StatutReservation.ANNULEE, motif, actor);
+            mail.enqueue(booking, ReservationEvent.INDISPONIBILITE, alternatives(booking));
+        }
+        return affected.size();
+    }
+
     // ---------------------------------------------------------------- traitements automatiques
 
     public List<Long> dueNoShows() {

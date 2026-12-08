@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
-const roles = { STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur", SUPERADMIN: "Super administrateur" };
+const roles = { STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur", SUPERADMIN: "Super administrateur",
+  TECHNICIAN: "Technicien" };
 
 export default function AccountDialog({ me, close, openAdmin }) {
   const dialog = useRef(null);

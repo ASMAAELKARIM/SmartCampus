@@ -40,7 +40,8 @@ public class RoomScheduleService {
         var outages = blocks.findAll((block, query, cb) -> cb.and(cb.equal(block.get("room").get("id"), roomId),
                 RoomSpecifications.overlaps(block, cb, start, end)));
         for (var block : outages) {
-            var until = block.getFin();
+            // Sans fin (« jusqu'à réparation »), le blocage occupe toute la journée affichée.
+            var until = block.getFin() == null || block.getFin().isAfter(end) ? end : block.getFin();
             if (block.getLeveLe() != null && block.getLeveLe().isBefore(until)) until = block.getLeveLe();
             occupied.add(new RoomScheduleSlot(block.getDebut(), until, Etat.BLOQUE));
         }
