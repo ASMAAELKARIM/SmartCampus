@@ -4,7 +4,9 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.time.LocalDateTime;
+import ma.ensa.smartcampus.model.Incident;
 import ma.ensa.smartcampus.model.RoomBlock;
+import ma.ensa.smartcampus.model.StatutIncident;
 import ma.ensa.smartcampus.model.Reservation;
 import ma.ensa.smartcampus.model.StatutReservation;
 import ma.ensa.smartcampus.entity.Etudiant;
@@ -31,6 +33,13 @@ public final class RoomSpecifications {
             }
             if (filter.equipement() != null) {
                 predicates.add(builder.isMember(filter.equipement(), room.get("equipements")));
+                // SC-52 : un équipement visé par un incident ouvert est hors service.
+                var broken = query.subquery(Integer.class);
+                var incident = broken.from(Incident.class);
+                broken.select(builder.literal(1)).where(builder.equal(incident.get("room"), room),
+                        builder.equal(incident.get("equipement"), filter.equipement()),
+                        incident.get("statut").in(StatutIncident.OUVERTS));
+                predicates.add(builder.not(builder.exists(broken)));
             }
             if (filter.debut() != null) {
                 var conflicts = query.subquery(Integer.class);
@@ -59,7 +68,9 @@ public final class RoomSpecifications {
     public static Predicate overlaps(Root<RoomBlock> block, CriteriaBuilder cb, LocalDateTime debut, LocalDateTime fin) {
         var start = block.<LocalDateTime>get("debut");
         var released = block.<LocalDateTime>get("leveLe");
-        return cb.and(cb.lessThan(start, fin), cb.greaterThan(block.get("fin"), debut),
+        // Une fin nulle = blocage « jusqu'à réparation » (SC-43) : il couvre tout créneau à partir de son début.
+        return cb.and(cb.lessThan(start, fin),
+                cb.or(cb.isNull(block.get("fin")), cb.greaterThan(block.get("fin"), debut)),
                 cb.or(cb.isNull(released), cb.and(cb.greaterThan(released, start), cb.greaterThan(released, debut))));
     }
 }

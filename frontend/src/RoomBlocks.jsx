@@ -66,7 +66,8 @@ export default function RoomBlocks({ roomId, token, endSession, onChange }) {
       {blocks?.length > 0 && <ul>{blocks.map((block) => (
         <li key={block.id}>
           <strong>{block.motif}</strong>
-          <div>Du {formatDate(block.debut)} au {formatDate(block.fin)}</div>
+          <div>{block.fin ? <>Du {formatDate(block.debut)} au {formatDate(block.fin)}</>
+            : <>Depuis le {formatDate(block.debut)}, jusqu’à réparation</>}</div>
           {confirmId === block.id ? <div className="action-group">
             <button className="secondary" disabled={busy} onClick={() => save(block.id)}>Confirmer la levée</button>
             <button className="link-btn" disabled={busy} onClick={() => setConfirmId(null)}>Annuler</button>

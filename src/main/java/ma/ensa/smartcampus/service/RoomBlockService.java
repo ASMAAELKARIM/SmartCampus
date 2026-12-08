@@ -25,7 +25,7 @@ public class RoomBlockService {
     @Transactional(readOnly = true)
     public List<RoomBlockDetails> upcoming(long roomId) {
         if (!rooms.existsById(roomId)) throw new RessourceIntrouvableException(RoomService.MESSAGE_SALLE_INTROUVABLE);
-        return blocks.findByRoomIdAndLeveLeIsNullAndFinAfterOrderByDebut(roomId, now())
+        return blocks.upcoming(roomId, now())
                 .stream().map(this::details).toList();
     }
 

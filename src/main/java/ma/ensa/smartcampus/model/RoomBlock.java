@@ -25,4 +25,8 @@ public class RoomBlock {
     private LocalDateTime creeLe;
     private LocalDateTime leveLe;
     private String levePar;
+    /** Incident à l'origine du blocage (SC-43), sinon null. Une fin nulle = « jusqu'à réparation ». */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "incident_id")
+    private Incident incident;
 }
