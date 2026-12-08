@@ -9,3 +9,4 @@ frontend/dist/
 SmartCampus.iml
 Tospring.sh
 docs/
+k8s/secret.yaml
