@@ -15,7 +15,9 @@ spec:
     spec:
       containers:
         - name: smartcampus
-          image: smartcampus:reservations-v10
+          # Image publiée par le pipeline (stage Publish to GHCR), remplacée au
+          # déploiement par le tag immuable <sha du commit> (stage Deploy to test).
+          image: ghcr.io/ismailboulahya/smartcampus:main
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
