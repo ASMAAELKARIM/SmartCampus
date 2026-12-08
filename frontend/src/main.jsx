@@ -7,6 +7,7 @@ import Dashboard from "./Admin";
 import RoomCatalog from "./RoomCatalog";
 import MyReservations from "./MyReservations";
 import MyIncidents from "./MyIncidents";
+import LostFound from "./LostFound";
 import TechnicianInterventions from "./TechnicianInterventions";
 import Home from "./Home";
 import AccountDialog from "./AccountDialog";
@@ -26,16 +27,17 @@ function isAdmin(role) {
 // Menu de chaque profil : adresse de la page → libellé (dans l'ordre d'affichage).
 const userPages = {
   "/accueil": "Accueil", "/salles": "Salles", "/mes-reservations": "Mes réservations", "/signalements": "Signalements",
+  "/objets": "Objets perdus",
 };
 const adminPages = {
   "/accueil": "Accueil", "/salles": "Salles", "/admin/reservations": "Réservations",
-  "/admin/incidents": "Incidents", "/admin/inscriptions": "Inscriptions", "/admin/comptes": "Comptes",
+  "/admin/incidents": "Incidents", "/admin/objets": "Objets", "/admin/inscriptions": "Inscriptions", "/admin/comptes": "Comptes",
 };
 // SC-50 : le technicien voit ses interventions et consulte les salles, sans réserver.
 const technicianPages = { "/accueil": "Accueil", "/interventions": "Mes interventions", "/salles": "Salles" };
 const adminTabs = {
   "/admin/inscriptions": "review", "/admin/comptes": "users", "/admin/reservations": "reservations",
-  "/admin/incidents": "incidents",
+  "/admin/incidents": "incidents", "/admin/objets": "objets",
 };
 const adminTabPaths = Object.fromEntries(Object.entries(adminTabs).map(([href, tab]) => [tab, href]));
 
@@ -72,7 +74,7 @@ function App() {
   const [message, setMessage] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const [emailToken, setEmailToken] = useState(readConfirmationToken);
-  const [pending, setPending] = useState({ reservations: 0, inscriptions: 0, incidents: 0 });
+  const [pending, setPending] = useState({ reservations: 0, inscriptions: 0, incidents: 0, objets: 0 });
   const role = session?.me.role;
   const canManage = isAdmin(role);
   const pages = session ? pagesFor(role) : {};
@@ -146,10 +148,11 @@ function App() {
       api("/admin/reservations?statut=EN_ATTENTE", { token, signal: controller.signal }),
       api("/admin/inscriptions", { token, signal: controller.signal }),
       api("/admin/incidents", { token, signal: controller.signal }),
-    ]).then(([requests, registrations, incidents]) => {
+      api("/admin/objets/demandes?statut=EN_ATTENTE", { token, signal: controller.signal }),
+    ]).then(([requests, registrations, incidents, claims]) => {
       // SC-53 : incidents ouverts encore sans technicien.
       if (!controller.signal.aborted) setPending({ reservations: requests.length, inscriptions: registrations.length,
-        incidents: incidents.filter(i => !i.technicien).length });
+        incidents: incidents.filter(i => !i.technicien).length, objets: claims.length });
     }).catch(() => {});
     load();
     const timer = setInterval(load, 60_000);
@@ -178,12 +181,13 @@ function App() {
   }
 
   const badges = { "/admin/reservations": pending.reservations, "/admin/inscriptions": pending.inscriptions,
-    "/admin/incidents": pending.incidents };
+    "/admin/incidents": pending.incidents, "/admin/objets": pending.objets };
 
   function page() {
     if (!(path in pages)) return null;
     if (path === "/accueil") return <Home session={session} go={go} endSession={endSession} />;
     if (path === "/signalements") return <MyIncidents token={session.token} endSession={endSession} />;
+    if (path === "/objets") return <LostFound token={session.token} endSession={endSession} />;
     if (path === "/interventions") return <TechnicianInterventions token={session.token} endSession={endSession} />;
     if (path === "/mes-reservations") {
       return <MyReservations token={session.token} endSession={endSession} close={() => go("/salles")} />;

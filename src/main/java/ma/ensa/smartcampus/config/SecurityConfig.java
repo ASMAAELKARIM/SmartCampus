@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/login", "/api/health", "/api/health/ready").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/salles", "/connexion", "/inscription",
-                                "/inscription.html", "/mot-de-passe", "/accueil", "/mes-reservations", "/signalements", "/interventions", "/admin/incidents",
+                                "/inscription.html", "/mot-de-passe", "/accueil", "/mes-reservations", "/signalements", "/interventions", "/admin/incidents", "/objets", "/admin/objets",
                                 "/admin/inscriptions", "/admin/comptes", "/admin/reservations", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/inscriptions", "/api/inscriptions/email/renvoyer",
                                 "/api/inscriptions/email/confirmer", "/api/inscriptions/mfa/activer",

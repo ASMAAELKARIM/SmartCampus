@@ -135,6 +135,9 @@ function MemberHome({ session, go, endSession }) {
           {/* SC-53 : signaler une panne et suivre ses signalements. */}
           <Shortcut title="Signaler un incident" text="Équipement en panne, fuite, dégradation : suivez ensuite vos signalements."
             onClick={() => go("/signalements")} />
+          {/* LOST : chercher ou déclarer un objet perdu ou trouvé. */}
+          <Shortcut title="Objets perdus et trouvés" text="Cherchez un objet perdu ou déclarez un objet trouvé."
+            onClick={() => go("/objets")} />
         </div>
       </section>
     </div>
@@ -151,8 +154,9 @@ function AdminHome({ session, go, endSession }) {
     const controller = new AbortController();
     const options = { token, signal: controller.signal };
     Promise.all([api("/admin/reservations?statut=EN_ATTENTE", options), api("/admin/inscriptions", options),
-      api("/admin/reservations", options), api("/admin/incidents", options)])
-      .then(([requests, registrations, bookings, incidents]) => {
+      api("/admin/reservations", options), api("/admin/incidents", options),
+      api("/admin/objets/demandes?statut=EN_ATTENTE", options)])
+      .then(([requests, registrations, bookings, incidents, claims]) => {
         if (controller.signal.aborted) return;
         const today = campusToday();
         setData({
@@ -162,6 +166,7 @@ function AdminHome({ session, go, endSession }) {
           // SC-53 : incidents ouverts sans technicien ; la liste arrive déjà triée, les critiques d'abord.
           incidents: incidents.filter(i => !i.technicien).length,
           critical: incidents.filter(i => i.priorite === "CRITIQUE"),
+          claims: claims.length,
         });
       })
       .catch(err => {
@@ -177,6 +182,7 @@ function AdminHome({ session, go, endSession }) {
     ["Demandes de réservation à traiter", data?.requests, "Traiter les demandes", "/admin/reservations", true],
     ["Inscriptions à valider", data?.registrations, "Examiner les dossiers", "/admin/inscriptions", true],
     ["Incidents à traiter", data?.incidents, "Voir les incidents", "/admin/incidents", true],
+    ["Demandes de restitution", data?.claims, "Vérifier les demandes", "/admin/objets", true],
     ["Réservations aujourd’hui", data?.today, "Voir les réservations", "/admin/reservations", false],
   ];
 
