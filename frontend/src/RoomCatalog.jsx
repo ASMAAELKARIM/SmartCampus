@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 
 import { equipment } from "./roomEquipment";
+import { incidentWarning } from "./incidentLabels";
 import RoomEditor from "./RoomEditor";
 import RoomPeriod from "./RoomPeriod";
 import RoomBlocks from "./RoomBlocks";
@@ -13,7 +14,9 @@ function equipmentList(room) {
 }
 
 // « Mes réservations » est désormais une page du menu : showMine y conduit.
-export default function RoomCatalog({ token, endSession, canManage, teacher, showMine }) {
+export default function RoomCatalog({ token, endSession, canManage, teacher, showMine, readOnly = false }) {
+  // Les techniciens consultent les salles sans réserver (SC-50).
+  const canBook = !canManage && !readOnly;
   const [filters, setFilters] = useState({ capaciteMin: "", equipement: "", batiment: "", accessiblePmr: "", debut: "", fin: "" });
   const [search, setSearch] = useState("");
   const [id, setId] = useState(null);
@@ -90,11 +93,12 @@ export default function RoomCatalog({ token, endSession, canManage, teacher, sho
     <section className="dashboard catalog">
       <div className="dash-head">
         <h1>{id === null ? "Catalogue des salles" : "Fiche de salle"}</h1>
-        {!canManage && <button className="secondary" onClick={showMine}>Mes réservations</button>}
+        {canBook && <button className="secondary" onClick={showMine}>Mes réservations</button>}
         {canManage && id === null && <button className="primary" onClick={() => setMode("create")}>Ajouter une salle</button>}
       </div>
       {id === null && <p className="room-hours">{canManage
         ? "Ouvrez une salle pour la modifier, consulter son planning ou la bloquer pour maintenance."
+        : readOnly ? "Consultez les salles, leurs équipements et leur planning."
         : "Indiquez d’abord votre créneau : seules les salles libres s’affichent. Ouvrez ensuite une salle pour voir son planning, ou réservez-la directement."}</p>}
       {notice && <p role="status">{notice}</p>}
       {id === null ? (
@@ -138,10 +142,16 @@ export default function RoomCatalog({ token, endSession, canManage, teacher, sho
               <dt>Équipements</dt><dd>{equipmentList(current.data)}</dd>
               <dt>Réservation</dt><dd>{current.data.validationRequise ? "Soumise à validation administrative" : "Confirmation immédiate"}</dd>
             </dl>
+            {/* SC-52 : incidents ouverts sur la salle, visibles avant de réserver. */}
+            {!!current.data.incidents?.length && <div className="notice error" role="status">
+              <strong>Incident{current.data.incidents.length > 1 ? "s" : ""} en cours sur cette salle</strong>
+              <ul className="incident-history">{current.data.incidents.map(a => <li key={a.reference}>
+                {incidentWarning(a)} ({a.reference})</li>)}</ul>
+            </div>}
             {canManage ? <div className="action-group">
               <button className="secondary" onClick={() => setMode("edit")}>Modifier</button>
               <button className="secondary" onClick={() => setMode("delete")}>Supprimer</button>
-            </div> : <div className="action-group">
+            </div> : canBook && <div className="action-group">
               <button className="primary" onClick={() => setBookingRoom(current.data)}>Réserver cette salle</button>
             </div>}
             <RoomTimetable roomId={id} date={scheduleDate} setDate={setScheduleDate} token={token}
@@ -175,10 +185,11 @@ export default function RoomCatalog({ token, endSession, canManage, teacher, sho
                       )) : <span>Aucun équipement renseigné</span>}
                     </span>
                     {room.validationRequise && <span className="equipment-tag">Sur validation</span>}
+                    {room.incidents?.map(a => <span className="status REFUSEE" key={a.reference}>⚠ {incidentWarning(a)}</span>)}
                   </span>
                 </button>
                 {/* Les actions sont posées dans le bas de la carte (voir .room-actions). */}
-                {!canManage && <div className="room-actions">
+                {canBook && <div className="room-actions">
                   <button className="primary book-room" aria-label={"Réserver " + room.nom} onClick={() => setBookingRoom(room)}>
                     {room.prioriteEnseignantRequise ? "Réserver en priorité" : "Réserver"}
                   </button>

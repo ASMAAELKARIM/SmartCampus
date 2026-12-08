@@ -50,6 +50,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @EntityGraph(attributePaths = "room")
     List<Reservation> findBySerieIdOrderByDebut(long serieId);
 
+    /** SC-43 : réservations d'une salle encore actives et pas terminées à partir d'un instant. */
+    @Query("""
+            select r from Reservation r join fetch r.titulaire join fetch r.room
+            where r.room.id = :roomId and r.statut in :statuts and r.fin > :from order by r.debut, r.id
+            """)
+    List<Reservation> activeFrom(long roomId, LocalDateTime from, Collection<StatutReservation> statuts);
+
     /** Vue administrateur : réservations à venir, éventuellement filtrées par statut. */
     @EntityGraph(attributePaths = {"room", "titulaire"})
     @Query("""

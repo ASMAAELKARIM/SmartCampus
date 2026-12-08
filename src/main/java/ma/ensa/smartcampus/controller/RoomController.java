@@ -32,6 +32,7 @@ public class RoomController {
     private final RoomService rooms;
     private final RoomScheduleService schedules;
     private final ma.ensa.smartcampus.service.BookingPolicy policy;
+    private final ma.ensa.smartcampus.service.IncidentService incidents;
 
     @GetMapping("/{id}/emploi-du-temps")
     public List<RoomScheduleSlot> schedule(@PathVariable long id,
@@ -41,7 +42,8 @@ public class RoomController {
 
     @GetMapping
     public List<RoomDetails> list(@Valid @ModelAttribute RoomFilter filter, jakarta.servlet.http.HttpServletRequest request) {
-        return rooms.search(filter, policy.teacherMayReplaceStudents(request.isUserInRole("TEACHER"), filter.debut()));
+        return incidents.withOpenIncidents(
+                rooms.search(filter, policy.teacherMayReplaceStudents(request.isUserInRole("TEACHER"), filter.debut())));
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -64,6 +66,6 @@ public class RoomController {
 
     @GetMapping("/{id}")
     public RoomDetails detail(@PathVariable long id) {
-        return rooms.getDetails(id);
+        return incidents.withOpenIncidents(List.of(rooms.getDetails(id))).get(0);
     }
 }

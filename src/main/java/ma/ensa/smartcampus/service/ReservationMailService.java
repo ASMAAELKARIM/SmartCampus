@@ -57,6 +57,8 @@ public class ReservationMailService {
                     + reason + "\n\n" + catalogue;
             case ANNULATION_ADMIN -> body + " a été annulée par un administrateur." + reason;
             case LIBERATION -> body + " a été libérée : votre présence n’a pas été confirmée à temps." + reason;
+            case INDISPONIBILITE -> body + " a été annulée : la salle est indisponible à la suite d’un incident." + reason
+                    + "\n\n" + suggestions(alternatives) + catalogue;
             case SERIE, SERIE_ANNULATION -> throw new IllegalArgumentException("Utiliser enqueueSeries.");
         });
     }
@@ -126,7 +128,7 @@ public class ReservationMailService {
         email.setSubject(switch (message.getEvenement()) {
             case CONFIRMATION -> "SmartCampus – réservation confirmée";
             case MODIFICATION -> "SmartCampus – réservation modifiée";
-            case ANNULATION, PRIORITE, ANNULATION_ADMIN -> "SmartCampus – réservation annulée";
+            case ANNULATION, PRIORITE, ANNULATION_ADMIN, INDISPONIBILITE -> "SmartCampus – réservation annulée";
             case DEMANDE -> "SmartCampus – demande de réservation en attente";
             case APPROBATION -> "SmartCampus – réservation approuvée";
             case REFUS -> "SmartCampus – demande de réservation refusée";

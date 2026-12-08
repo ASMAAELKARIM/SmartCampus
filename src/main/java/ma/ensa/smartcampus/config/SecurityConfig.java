@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/login", "/api/health", "/api/health/ready").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/admin", "/salles", "/connexion", "/inscription",
-                                "/inscription.html", "/mot-de-passe", "/accueil", "/mes-reservations",
+                                "/inscription.html", "/mot-de-passe", "/accueil", "/mes-reservations", "/signalements", "/interventions", "/admin/incidents", "/objets", "/admin/objets",
                                 "/admin/inscriptions", "/admin/comptes", "/admin/reservations", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/inscriptions", "/api/inscriptions/email/renvoyer",
                                 "/api/inscriptions/email/confirmer", "/api/inscriptions/mfa/activer",
@@ -53,6 +53,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.HEAD, "/api/salles", "/api/salles/**").authenticated()
                         .requestMatchers("/api/salles", "/api/salles/**").hasAnyRole("ADMIN", "SUPERADMIN")
                         .requestMatchers("/api/reservations", "/api/reservations/**").hasAnyRole("STUDENT", "TEACHER")
+                        .requestMatchers("/api/technicien/**").hasRole("TECHNICIAN")
                         .requestMatchers("/api/superadmin/**").hasRole("SUPERADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
                         .anyRequest().authenticated())

@@ -3,7 +3,8 @@ import { api } from "./api";
 import { campusToday, periodLabel } from "./RoomTimetable";
 import { isActive, reservationStatus } from "./reservationStatus";
 
-const spaces = { STUDENT: "Espace étudiant", TEACHER: "Espace enseignant", ADMIN: "Espace administrateur", SUPERADMIN: "Espace super administrateur" };
+const spaces = { STUDENT: "Espace étudiant", TEACHER: "Espace enseignant", ADMIN: "Espace administrateur",
+  SUPERADMIN: "Espace super administrateur", TECHNICIAN: "Espace technicien" };
 
 function hours(minutes) {
   const h = Math.floor(minutes / 60);
@@ -131,6 +132,12 @@ function MemberHome({ session, go, endSession }) {
           {teacher && <Shortcut title="Réserver chaque semaine" text="Ouvrez une salle, puis cochez « Répéter ce créneau »."
             onClick={() => go("/salles")} />}
           <Shortcut title="Mes réservations" text="Modifier, annuler, suivre vos demandes." onClick={() => go("/mes-reservations")} />
+          {/* SC-53 : signaler une panne et suivre ses signalements. */}
+          <Shortcut title="Signaler un incident" text="Équipement en panne, fuite, dégradation : suivez ensuite vos signalements."
+            onClick={() => go("/signalements")} />
+          {/* LOST : chercher ou déclarer un objet perdu ou trouvé. */}
+          <Shortcut title="Objets perdus et trouvés" text="Cherchez un objet perdu ou déclarez un objet trouvé."
+            onClick={() => go("/objets")} />
         </div>
       </section>
     </div>
@@ -147,14 +154,19 @@ function AdminHome({ session, go, endSession }) {
     const controller = new AbortController();
     const options = { token, signal: controller.signal };
     Promise.all([api("/admin/reservations?statut=EN_ATTENTE", options), api("/admin/inscriptions", options),
-      api("/admin/reservations", options)])
-      .then(([requests, registrations, bookings]) => {
+      api("/admin/reservations", options), api("/admin/incidents", options),
+      api("/admin/objets/demandes?statut=EN_ATTENTE", options)])
+      .then(([requests, registrations, bookings, incidents, claims]) => {
         if (controller.signal.aborted) return;
         const today = campusToday();
         setData({
           requests: requests.length,
           registrations: registrations.length,
           today: bookings.filter(r => isActive(r.statut) && r.debut.slice(0, 10) === today).length,
+          // SC-53 : incidents ouverts sans technicien ; la liste arrive déjà triée, les critiques d'abord.
+          incidents: incidents.filter(i => !i.technicien).length,
+          critical: incidents.filter(i => i.priorite === "CRITIQUE"),
+          claims: claims.length,
         });
       })
       .catch(err => {
@@ -169,11 +181,17 @@ function AdminHome({ session, go, endSession }) {
   const stats = [
     ["Demandes de réservation à traiter", data?.requests, "Traiter les demandes", "/admin/reservations", true],
     ["Inscriptions à valider", data?.registrations, "Examiner les dossiers", "/admin/inscriptions", true],
+    ["Incidents à traiter", data?.incidents, "Voir les incidents", "/admin/incidents", true],
+    ["Demandes de restitution", data?.claims, "Vérifier les demandes", "/admin/objets", true],
     ["Réservations aujourd’hui", data?.today, "Voir les réservations", "/admin/reservations", false],
   ];
 
   return <>
     {error && <p className="notice error" role="alert">{error}</p>}
+    {!!data?.critical.length && <p className="notice error" role="status">
+      {data.critical.length === 1 ? "1 incident critique est ouvert" : data.critical.length + " incidents critiques sont ouverts"}
+      {" : "}{data.critical.slice(0, 3).map(i => i.reference + " (" + i.salle + ")").join(", ")}.{" "}
+      <button className="link-btn" onClick={() => go("/admin/incidents")}>Traiter maintenant</button></p>}
     <div className="home-stats">
       {stats.map(([label, value, action, href, decision]) => <section className="list-panel home-stat" key={label}>
         <span className="home-stat-value">{value ?? "…"}</span>
@@ -187,8 +205,64 @@ function AdminHome({ session, go, endSession }) {
         <Shortcut primary title="Gérer les salles" text="Ajouter, modifier, bloquer une salle pour maintenance." onClick={() => go("/salles")} />
         <Shortcut title="Réservations" text="Approuver, refuser ou annuler avec un motif." onClick={() => go("/admin/reservations")} />
         <Shortcut title="Comptes utilisateurs" text="Rechercher, bloquer ou débloquer un compte." onClick={() => go("/admin/comptes")} />
+        <Shortcut title="Incidents" text="Assigner un technicien, rejeter, bloquer une salle." onClick={() => go("/admin/incidents")} />
       </div>
     </section>
+  </>;
+}
+
+/** Accueil technicien (SC-50) : ce qui l'attend, les plus urgentes d'abord. */
+function TechnicianHome({ session, go, endSession }) {
+  const token = session.token;
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api("/technicien/interventions", { token, signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setItems(data); })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        if (err.status === 401 || err.status === 403) endSession("Votre session a expiré. Reconnectez-vous.");
+        else setError(err.message);
+      });
+    return () => controller.abort();
+  }, [token, endSession]);
+
+  const open = items?.filter(i => i.statut === "SIGNALE" || i.statut === "EN_COURS") ?? [];
+  const stats = [
+    ["À commencer", items && open.filter(i => i.statut === "SIGNALE").length],
+    ["En cours", items && open.filter(i => i.statut === "EN_COURS").length],
+    ["Critiques ouvertes", items && open.filter(i => i.priorite === "CRITIQUE").length],
+  ];
+
+  return <>
+    {error && <p className="notice error" role="alert">{error}</p>}
+    <div className="home-stats">
+      {stats.map(([label, value]) => <section className="list-panel home-stat" key={label}>
+        <span className="home-stat-value">{value ?? "…"}</span>
+        <h2>{label}</h2>
+      </section>)}
+    </div>
+    <div className="home-grid">
+      <section className="list-panel home-today">
+        <h2>Prochaines interventions</h2>
+        {items === null ? !error && <p>Chargement…</p> : open.length === 0 ? <p>Aucune intervention en attente.</p> :
+          <ul className="home-list">{open.slice(0, 4).map(i => <li key={i.id}>
+            <div><strong>{i.salle}</strong>{i.batiment && " · " + i.batiment}<br />{i.reference} · {i.description}</div>
+            <span className={"status incident-" + i.statut}>{i.statut === "SIGNALE" ? "À commencer" : "En cours"}</span>
+          </li>)}</ul>}
+        <button className="link-btn" onClick={() => go("/interventions")}>Toutes mes interventions</button>
+      </section>
+      <section className="list-panel">
+        <h2>Raccourcis</h2>
+        <div className="home-shortcuts">
+          <Shortcut primary title="Mes interventions" text="Commencer une intervention ou la déclarer résolue."
+            onClick={() => go("/interventions")} />
+          <Shortcut title="Salles" text="Consulter les salles, leurs équipements et leur planning." onClick={() => go("/salles")} />
+        </div>
+      </section>
+    </div>
   </>;
 }
 
@@ -203,6 +277,7 @@ export default function Home({ session, go, endSession }) {
       </div>
     </div>
     {admin ? <AdminHome session={session} go={go} endSession={endSession} />
+      : me.role === "TECHNICIAN" ? <TechnicianHome session={session} go={go} endSession={endSession} />
       : <MemberHome session={session} go={go} endSession={endSession} />}
   </section>;
 }

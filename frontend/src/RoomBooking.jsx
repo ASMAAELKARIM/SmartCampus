@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { periodError } from "./RoomPeriod";
+import { incidentWarning } from "./incidentLabels";
 import RoomTimetable, { campusToday, periodLabel } from "./RoomTimetable";
 
 const clockTime = "([01]?[0-9]|2[0-3]):[0-5][0-9]";
@@ -128,6 +129,8 @@ export default function RoomBooking({ room, rooms, reservationId, period, token,
       </div>}
       {date && <RoomTimetable roomId={roomId} date={date} token={token}
         revision={scheduleRevision} endSession={endSession} />}
+      {!!room.incidents?.length && <p className="notice error" role="status">
+        Attention : {room.incidents.map(incidentWarning).join(" ; ")}. Vérifiez que cela ne gêne pas votre activité.</p>}
       {room.validationRequise &&
         <p>Cette salle est soumise à validation : votre demande sera examinée par un administrateur.</p>}
       {room.prioriteEnseignantRequise && debut === period.debut && fin === period.fin &&
