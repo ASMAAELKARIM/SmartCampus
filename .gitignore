@@ -4,7 +4,6 @@ frontend/dist/
 .idea/
 *.class
 .agents
-.env.example
 .env
 SmartCampus.iml
 Tospring.sh
