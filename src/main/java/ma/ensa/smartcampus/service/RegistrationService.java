@@ -61,16 +61,29 @@ public class RegistrationService {
 
     @Transactional
     public AccountSummary createAdministrator(AdministratorRequest request) {
+        return createStaff(request, UserRole.ADMIN);
+    }
+
+    /** SC-50 : un administrateur crée un technicien, selon le même parcours qu'un administrateur. */
+    @Transactional
+    public AccountSummary createTechnician(AdministratorRequest request) {
+        return createStaff(request, UserRole.TECHNICIAN);
+    }
+
+    /** Compte du personnel : lien de vérification par e-mail, second facteur, puis approbation. */
+    private AccountSummary createStaff(AdministratorRequest request, UserRole role) {
         String email = institutionalEmail(request.email());
         validatePasswordLength(request.password());
         if (users.existsByEmail(email)) throw new ConflitException("Cette adresse est déjà utilisée.");
-        var admin = accounts.administrator(email, request.password(), request.firstName(), request.lastName());
+        Utilisateur account = role == UserRole.TECHNICIAN
+                ? accounts.technician(email, request.password(), request.firstName(), request.lastName())
+                : accounts.administrator(email, request.password(), request.firstName(), request.lastName());
         try {
-            saveEnrollment(admin);
+            saveEnrollment(account);
         } catch (DuplicateRegistrationException duplicate) {
             throw new ConflitException("Cette adresse est déjà utilisée.");
         }
-        return new AccountSummary(admin.getId(), admin.getEmail(), UserRole.ADMIN, admin.getStatus());
+        return new AccountSummary(account.getId(), account.getEmail(), role, account.getStatus());
     }
 
     private void saveEnrollment(Utilisateur user) {

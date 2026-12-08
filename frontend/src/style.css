@@ -726,7 +726,7 @@ label.checkbox { display: flex; align-items: center; gap: 0.5rem; }
 .home-shortcut span { font-size: .88rem; color: #52695f; font-weight: 400; }
 .home-shortcut.primary { background: #185a46; border-color: #185a46; color: white; }
 .home-shortcut.primary span { color: #dceadf; }
-.home-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.home-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
 .home-stat { display: grid; gap: .5rem; align-content: start; }
 .home-stat-value { font-size: 2.4rem; font-weight: 750; color: #184e41; line-height: 1; letter-spacing: -.03em; }
 .home-stat h2 { margin: 0; }
@@ -738,3 +738,23 @@ label.checkbox { display: flex; align-items: center; gap: 0.5rem; }
 /* Même espacement entre les blocs que le catalogue des salles. */
 .reservations-page { display: grid; gap: 1.35rem; }
 .reservations-page > h2 { margin: .4rem 0 0; }
+
+/* ---- MAINT : incidents (mêmes couleurs que les statuts existants) ---- */
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.78rem;
+  border: 1px solid #9eafa5;
+  border-radius: 6px;
+  background: #fff;
+  color: #1b352b;
+  font: inherit;
+  resize: vertical;
+}
+.incident-form h2 { margin-bottom: 0; }
+.status.incident-SIGNALE { color: #765519; background: #f9f2df; }
+.status.incident-EN_COURS { color: #223d67; background: #e5edf8; }
+.status.incident-RESOLU { color: #186144; background: #e2f2e8; }
+.status.incident-REJETE { color: #8c4034; background: #f9ece6; }
+.incident-history { margin: .4rem 0 0; padding-left: 1.1rem; color: #4c6158; font-size: .92rem; }
+.incident-history li { margin: .2rem 0; }
