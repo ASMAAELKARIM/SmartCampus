@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import CreateAdministrator from "./CreateAdministrator";
 import AdminReservations from "./AdminReservations";
+import AdminLostFound from "./AdminLostFound";
 import AdminIncidents from "./AdminIncidents";
 
 const roles = { SUPERADMIN: "Super administrateur", STUDENT: "Étudiant", TEACHER: "Enseignant", ADMIN: "Administrateur",
@@ -62,10 +63,11 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
   const review = tab === "review";
   const bookings = tab === "reservations";
   const maintenance = tab === "incidents";
+  const lost = tab === "objets";
   const isRoot = session.me.role === "SUPERADMIN";
 
   useEffect(() => {
-    if (bookings || maintenance) return undefined;
+    if (bookings || maintenance || lost) return undefined;
     const aborter = new AbortController();
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
     const path = review ? "/admin/inscriptions" : "/admin/users?" + query;
@@ -82,7 +84,7 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
         else setError(err.message);
       });
     return () => aborter.abort();
-  }, [bookings, maintenance, review, filters, revision, session.token, endSession]);
+  }, [bookings, maintenance, lost, review, filters, revision, session.token, endSession]);
 
   // Changer d'onglet (par le menu ou les boutons) repart d'une vue propre.
   useEffect(() => {
@@ -144,9 +146,13 @@ export default function Dashboard({ session, endSession, tab, onTab }) {
         <button aria-pressed={maintenance} onClick={() => selectTab("incidents")} disabled={saving}>
           Incidents
         </button>
+        <button aria-pressed={lost} onClick={() => selectTab("objets")} disabled={saving}>
+          Objets perdus
+        </button>
       </div>
       {bookings ? <AdminReservations token={session.token} endSession={endSession} />
-        : maintenance ? <AdminIncidents token={session.token} endSession={endSession} /> :
+        : maintenance ? <AdminIncidents token={session.token} endSession={endSession} />
+        : lost ? <AdminLostFound token={session.token} endSession={endSession} /> :
       <div className="list-panel">
         <div className="list-head">
           <h2>{review ? "Dossiers complets" : "Utilisateurs"}</h2>
