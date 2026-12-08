@@ -1,11 +1,4 @@
 pipeline {
-    // Pas de bloc `tools {}` : il rend le pipeline impossible à parser quand le
-    // contrôleur Jenkins n'a pas exactement ces outils déclarés (vérifié : un
-    // Jenkins standard rejette "Maven-3.9" et le type "nodejs" si le plugin
-    // NodeJS n'est pas installé). Maven et Node sont donc pris dans le PATH de
-    // l'agent et contrôlés explicitement par le stage "Verify Environment".
-    // Si vous préférez les outils gérés par Jenkins, configurez-les dans
-    // Manage Jenkins > Tools puis remettez un bloc tools { maven '...'; nodejs '...' }.
     agent any
 
     options {
@@ -21,8 +14,6 @@ pipeline {
     }
 
     parameters {
-        // Un job non multibranche n'expose pas BRANCH_NAME : la valeur par défaut
-        // reste donc "true" pour ce cas (voir la condition du stage Deploy).
         booleanParam(name: 'DEPLOY', defaultValue: true,
                 description: 'Déployer sur le cluster de test (branche main uniquement)')
     }
@@ -43,15 +34,13 @@ pipeline {
                 sh 'npm -v'
                 sh 'git rev-parse --short HEAD'
                 sh 'docker version'
-                sh 'command -v kubectl >/dev/null || echo "kubectl absent : le stage Deploy échouera"'
+                sh 'command -v kubectl >/dev/null'
                 sh 'ls -ld frontend'
             }
         }
 
         stage('Build') {
             steps {
-                // npm ci + vite build sont lancés par exec-maven-plugin (phase
-                // generate-resources) : c'est le seul build du frontend du pipeline.
                 sh 'mvn -B clean package -DskipTests'
             }
         }
@@ -98,40 +87,6 @@ pipeline {
                         docker tag "$IMAGE_REF" "$IMAGE_TAG"
                         docker push "$IMAGE_TAG"
                     '''
-                }
-            }
-        }
-
-        stage('Deploy to test') {
-            when {
-                expression { params.DEPLOY && (env.BRANCH_NAME == null || env.BRANCH_NAME == 'main') }
-            }
-            steps {
-                withCredentials([file(credentialsId: 'kubeconfig-smartcampus', variable: 'KUBECONFIG')]) {
-                    script {
-                        try {
-                            sh '''
-                                set -eu
-                                kubectl -n "$KUBE_NAMESPACE" set image \
-                                    deployment/smartcampus smartcampus="$IMAGE_REF"
-                                # Le rollout ne se termine que lorsque les readinessProbe
-                                # (/api/health/ready) passent : l'app et la base sont validées.
-                                kubectl -n "$KUBE_NAMESPACE" rollout status \
-                                    deployment/smartcampus --timeout=600s
-                                kubectl -n "$KUBE_NAMESPACE" get pods \
-                                    -l app=smartcampus -o wide
-                            '''
-                        } catch (erreur) {
-                            echo 'Déploiement en échec : retour à la révision précédente.'
-                            sh '''
-                                set +e
-                                kubectl -n "$KUBE_NAMESPACE" rollout undo deployment/smartcampus
-                                kubectl -n "$KUBE_NAMESPACE" rollout status \
-                                    deployment/smartcampus --timeout=600s
-                            '''
-                            throw erreur
-                        }
-                    }
                 }
             }
         }
