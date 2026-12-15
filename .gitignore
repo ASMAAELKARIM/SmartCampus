@@ -9,3 +9,19 @@ SmartCampus.iml
 Tospring.sh
 docs/
 k8s/secret.yaml
+
+# VS Code
+.vscode/settings.json
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+
+# Separate local project
+/spring-petclinic/
