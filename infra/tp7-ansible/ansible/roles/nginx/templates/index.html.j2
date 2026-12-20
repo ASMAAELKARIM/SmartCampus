@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head><meta charset="utf-8"><title>{{ app_name }}</title></head>
+  <body>
+    <h1>{{ message_accueil }}</h1>
+    <p>Serveur : {{ inventory_hostname }}</p>
+    <p>Système : {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}</p>
+  </body>
+</html>
