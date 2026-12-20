@@ -1,0 +1,5 @@
+---
+app_name: smartcampus
+message_accueil: Bienvenue sur la plateforme SmartCampus
+entete_serveur: true
+db_password: "{{ vault_db_password }}"

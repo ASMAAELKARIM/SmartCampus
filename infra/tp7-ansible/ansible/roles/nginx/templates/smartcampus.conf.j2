@@ -1,0 +1,9 @@
+server {
+    listen 80 default_server;
+    server_name {{ inventory_hostname }};
+    root /var/www/{{ app_name }};
+    index index.html;
+{% if entete_serveur %}
+    add_header X-Serveur "{{ inventory_hostname }}";
+{% endif %}
+}

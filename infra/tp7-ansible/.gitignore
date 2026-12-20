@@ -1,0 +1,5 @@
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+ansible/.vault_pass
+ansible/inventaire/hosts.ini
