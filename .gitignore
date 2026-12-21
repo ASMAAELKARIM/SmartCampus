@@ -8,7 +8,6 @@ frontend/dist/
 SmartCampus.iml
 Tospring.sh
 docs/
-k8s/secret.yaml
 
 # VS Code
 .vscode/settings.json
